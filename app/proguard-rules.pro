@@ -1,0 +1,2 @@
+-keep class com.nothing.enhancer.** { *; }
+-adaptresourcefilecontents META-INF/xposed/java_init.list

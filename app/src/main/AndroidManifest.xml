@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <permission
+        android:name="com.nothing.enhancer.permission.UPDATE_PREFERENCES"
+        android:protectionLevel="signature" />
+    <uses-permission android:name="com.nothing.enhancer.permission.UPDATE_PREFERENCES" />
+
+    <queries>
+        <package android:name="com.android.systemui" />
+        <package android:name="com.nothing.launcher" />
+        <package android:name="com.nothing.universal.search" />
+        <package android:name="com.nothing.thirdparty" />
+        <package android:name="com.android.bluetooth" />
+        <package android:name="com.android.server.telecom" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:label="@string/app_name"
+        android:description="@string/module_description"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.NothingEnhancer">
+
+        <provider
+            android:name=".hooks.RemotePreferenceProvider"
+            android:authorities="com.nothing.enhancer.provider"
+            android:directBootAware="true"
+            android:exported="true">
+        </provider>
+
+        <activity
+            android:name=".ui.MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="de.robv.android.xposed.category.MODULE_SETTINGS" />
+            </intent-filter>
+        </activity>
+    </application>
+
+</manifest>
