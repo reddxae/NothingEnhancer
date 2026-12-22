@@ -17,6 +17,7 @@ internal enum class SettingKind {
 
 internal enum class SettingAction {
     GLYPH_TOY_AOD_SETTINGS,
+    GLYPH_PROGRESS_SETTINGS,
     SEARCH_ENGINE_SETTINGS,
 }
 
@@ -79,6 +80,7 @@ internal val settingsSections = listOf(
         Setting(SettingKeys.GLYPH_TOY_AOD_SCHEDULE, R.string.pref_glyph_toy_aod_schedule, action = SettingAction.GLYPH_TOY_AOD_SETTINGS),
         Setting(SettingKeys.GLYPH_TOY_AOD_START, R.string.pref_glyph_toy_aod_from, kind = SettingKind.TIME, dependency = SettingKeys.GLYPH_TOY_AOD_SCHEDULE),
         Setting(SettingKeys.GLYPH_TOY_AOD_END, R.string.pref_glyph_toy_aod_to, kind = SettingKind.TIME, dependency = SettingKeys.GLYPH_TOY_AOD_SCHEDULE),
+        Setting(SettingKeys.GLYPH_PROGRESS_ALL_APPS, R.string.pref_glyph_progress_all_apps, action = SettingAction.GLYPH_PROGRESS_SETTINGS),
     )),
     SettingsSection(R.string.cat_calls, listOf(
         Setting(SettingKeys.CALL_STATUS_HAPTIC, R.string.pref_call_status_haptic),

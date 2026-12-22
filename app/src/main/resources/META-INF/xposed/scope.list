@@ -4,3 +4,5 @@ com.nothing.launcher
 com.nothing.universal.search
 com.android.bluetooth
 com.android.server.telecom
+com.android.settings
+com.nothing.glyphnotification

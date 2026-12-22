@@ -16,6 +16,8 @@ class SystemFrameworkHooks : HookModule {
     companion object {
         const val ACTION_OPEN_SEARCH_ENGINE_SETTINGS = "com.nothing.enhancer.OPEN_SEARCH_ENGINE_SETTINGS"
         const val SEARCH_ENGINE_SETTINGS_ACTIVITY = "com.nothing.universal.search.settings.SearchEngineSettingsActivity"
+        const val ACTION_OPEN_GLYPH_PROGRESS_SETTINGS = "com.nothing.enhancer.OPEN_GLYPH_PROGRESS_SETTINGS"
+        const val GLYPH_PROGRESS_SETTINGS_ACTION = "com.nothing.settings.glyph.progress.ACTION_MAIN_SETTINGS"
     }
     private var registered = false
     private var activityManager: Any? = null
@@ -34,7 +36,9 @@ class SystemFrameworkHooks : HookModule {
                     catch (_: Exception) { null }
                 val bluetoothId = try { context.packageManager.getApplicationInfo(MainHook.PKG_BLUETOOTH, 0).uid % 100_000 }
                     catch (_: Exception) { null }
-                visibleToAppIds = setOfNotNull(1000, launcherId, bluetoothId)
+                val glyphNotificationId = try { context.packageManager.getApplicationInfo(MainHook.PKG_GLYPH_NOTIFICATION, 0).uid % 100_000 }
+                    catch (_: Exception) { null }
+                visibleToAppIds = setOfNotNull(1000, launcherId, bluetoothId, glyphNotificationId)
                 prefs.init(context)
                 register(context, prefs)
                 registered = true
@@ -91,6 +95,9 @@ class SystemFrameworkHooks : HookModule {
                     ACTION_OPEN_SEARCH_ENGINE_SETTINGS -> {
                         if (openSearchEngineSettings(ctx)) resultCode = Activity.RESULT_OK
                     }
+                    ACTION_OPEN_GLYPH_PROGRESS_SETTINGS -> {
+                        if (openGlyphProgressSettings(ctx)) resultCode = Activity.RESULT_OK
+                    }
                     else -> prefs.forceReload()
                 }
             }
@@ -98,6 +105,7 @@ class SystemFrameworkHooks : HookModule {
         ModuleBroadcasts.register(context, changes, IntentFilter().apply {
             addAction("com.nothing.enhancer.PREFERENCES_CHANGED")
             addAction(ACTION_OPEN_SEARCH_ENGINE_SETTINGS)
+            addAction(ACTION_OPEN_GLYPH_PROGRESS_SETTINGS)
         }, ModuleBroadcasts.PREFERENCES_PERMISSION)
         context.registerReceiver(changes, IntentFilter().apply {
             addAction(Intent.ACTION_USER_UNLOCKED)
@@ -161,10 +169,23 @@ class SystemFrameworkHooks : HookModule {
         } finally { Binder.restoreCallingIdentity(identity) }
     }
 
-    private fun openSearchEngineSettings(context: Context): Boolean {
-        val target = Intent()
+    private fun openSearchEngineSettings(context: Context): Boolean = openPrivilegedActivity(
+        context,
+        Intent()
             .setComponent(ComponentName(MainHook.PKG_UNIVERSAL_SEARCH, SEARCH_ENGINE_SETTINGS_ACTIVITY))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        "Search engine settings",
+    )
+
+    private fun openGlyphProgressSettings(context: Context): Boolean = openPrivilegedActivity(
+        context,
+        Intent(GLYPH_PROGRESS_SETTINGS_ACTION)
+            .setPackage(MainHook.PKG_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        "Glyph Progress settings",
+    )
+
+    private fun openPrivilegedActivity(context: Context, target: Intent, label: String): Boolean {
         val identity = Binder.clearCallingIdentity()
         return try {
             val userId = runCatching {
@@ -180,7 +201,7 @@ class SystemFrameworkHooks : HookModule {
                 true
             }.getOrDefault(false)
         } catch (_: Throwable) {
-            Hooks.log("NothingEnhancer:Framework Search engine settings launch failed")
+            Hooks.log("NothingEnhancer:Framework $label launch failed")
             false
         } finally {
             Binder.restoreCallingIdentity(identity)

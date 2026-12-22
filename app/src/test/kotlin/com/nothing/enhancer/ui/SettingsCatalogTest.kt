@@ -37,9 +37,9 @@ class SettingsCatalogTest {
     }
 
     @Test fun preservesExistingGroupsAndAddsGlyphInterfaceAndLauncherBadgeSwitches() {
-        assertEquals(listOf(8, 7, 3, 1, 6, 3, 2, 6, 5, 5, 7), settingsSections.map { it.settings.size })
+        assertEquals(listOf(8, 7, 3, 1, 6, 4, 2, 6, 5, 5, 7), settingsSections.map { it.settings.size })
         val keys = settingsSections.flatMap { it.settings }.map { it.key }
-        assertEquals(53, keys.toSet().size)
+        assertEquals(54, keys.toSet().size)
         assertEquals(listOf(
             "pref_status_bar_double_tap_to_sleep", "pref_bluetooth_battery",
             "pref_swap_wifi_mobile_icons", "pref_stacked_mobile_icons", "pref_align_battery_percentage",
@@ -52,6 +52,7 @@ class SettingsCatalogTest {
             "pref_essential_key_remap", "pref_essential_key_single", "pref_essential_key_double", "pref_essential_key_triple",
             "pref_essential_key_long", "pref_essential_key_haptic",
             "pref_glyph_toy_aod_schedule", "pref_glyph_toy_aod_start", "pref_glyph_toy_aod_end",
+            "pref_glyph_progress_all_apps",
             "pref_call_status_haptic", "pref_call_vibration_strength",
             "pref_recents_kill_app",
             "pref_launcher_fix_predictive_back",
@@ -79,7 +80,7 @@ class SettingsCatalogTest {
 
     @Test fun preservesDependencyAndLiveVersusRestartBehaviour() {
         val settings = settingsSections.flatMap { it.settings }
-        assertEquals(40, settings.count { it.kind == SettingKind.SWITCH })
+        assertEquals(41, settings.count { it.kind == SettingKind.SWITCH })
         val qsCarrier = settings.single { it.key == SettingKeys.QS_CARRIER_INFO }
         assertEquals(SettingKind.SWITCH, qsCarrier.kind)
         assertNull(qsCarrier.dependency)
@@ -160,6 +161,7 @@ class SettingsCatalogTest {
             SettingKeys.GLYPH_TOY_AOD_SCHEDULE,
             SettingKeys.GLYPH_TOY_AOD_START,
             SettingKeys.GLYPH_TOY_AOD_END,
+            SettingKeys.GLYPH_PROGRESS_ALL_APPS,
         ), glyph.map { it.key })
         assertEquals(SettingKind.SWITCH, glyph[0].kind)
         assertEquals(SettingAction.GLYPH_TOY_AOD_SETTINGS, glyph[0].action)
@@ -172,6 +174,12 @@ class SettingsCatalogTest {
             assertNull(entry.summary)
             assertFalse(entry.restart)
         }
+        assertEquals(SettingKind.SWITCH, glyph[3].kind)
+        assertEquals(R.string.pref_glyph_progress_all_apps, glyph[3].title)
+        assertEquals(SettingAction.GLYPH_PROGRESS_SETTINGS, glyph[3].action)
+        assertNull(glyph[3].summary)
+        assertNull(glyph[3].dependency)
+        assertFalse(glyph[3].restart)
     }
 
     @Test fun launcherBadgeSwitchesAreSeparateWithoutDescriptions() {

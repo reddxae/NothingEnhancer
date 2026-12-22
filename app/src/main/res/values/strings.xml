@@ -23,6 +23,8 @@
     <string name="glyph_toy_aod_open_failed">Could not open Always-on Glyph Toy settings</string>
     <string name="pref_glyph_toy_aod_from">From</string>
     <string name="pref_glyph_toy_aod_to">To</string>
+    <string name="pref_glyph_progress_all_apps">Unlock Glyph Progress for third-party apps</string>
+    <string name="glyph_progress_open_failed">Could not open Glyph Progress settings</string>
     <string name="time_picker_switch_to_keyboard">Switch to text input</string>
     <string name="time_picker_switch_to_clock">Switch to clock</string>
     <string name="cat_calls">Calls</string>

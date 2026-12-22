@@ -76,7 +76,13 @@ class RemotePreferenceProvider : ContentProvider(), SharedPreferences.OnSharedPr
         val uid = Binder.getCallingUid()
         if (uid == Process.myUid() || uid == Process.SYSTEM_UID) return
         val allowed = if (catalog) setOf(MainHook.PKG_LAUNCHER)
-            else setOf(MainHook.PKG_SYSTEMUI, MainHook.PKG_LAUNCHER, MainHook.PKG_UNIVERSAL_SEARCH, MainHook.PKG_BLUETOOTH)
+            else setOf(
+                MainHook.PKG_SYSTEMUI,
+                MainHook.PKG_LAUNCHER,
+                MainHook.PKG_UNIVERSAL_SEARCH,
+                MainHook.PKG_BLUETOOTH,
+                MainHook.PKG_GLYPH_NOTIFICATION,
+            )
         if (ctx.packageManager.getPackagesForUid(uid)?.any { it in allowed } == true) return
         throw SecurityException("Caller not authorized")
     }

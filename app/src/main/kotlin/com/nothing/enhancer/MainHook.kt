@@ -20,6 +20,8 @@ class MainHook : XposedModule() {
         const val PKG_UNIVERSAL_SEARCH = "com.nothing.universal.search"
         const val PKG_BLUETOOTH = "com.android.bluetooth"
         const val PKG_TELECOM = "com.android.server.telecom"
+        const val PKG_SETTINGS = "com.android.settings"
+        const val PKG_GLYPH_NOTIFICATION = "com.nothing.glyphnotification"
         const val PKG_SELF = "com.nothing.enhancer"
     }
     private val installed = ConcurrentHashMap.newKeySet<String>()
@@ -49,6 +51,8 @@ class MainHook : XposedModule() {
             PKG_UNIVERSAL_SEARCH -> listOf({ UniversalSearchSettingsHooks() })
             PKG_BLUETOOTH -> listOf({ BluetoothVolumeHooks() })
             PKG_TELECOM -> listOf({ CallStatusHapticHooks() })
+            PKG_SETTINGS -> listOf({ GlyphProgressSettingsHooks() })
+            PKG_GLYPH_NOTIFICATION -> listOf({ GlyphProgressHooks() })
             "android" -> listOf({ SystemFrameworkHooks() }, { EssentialKeyHooks() },
                 { VolumeMediaControlHooks() }, { GlyphToyScheduleHooks() },
                 { CallVibrationScaleHooks() }, { OverlaySystemHooks() }, { WorkProfileScreenshotHooks() })

@@ -67,6 +67,19 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
                     showToast(R.string.glyph_toy_aod_open_failed)
                 }
             }
+            SettingAction.GLYPH_PROGRESS_SETTINGS -> {
+                if (!launchingExternal) scope.launch {
+                    launchingExternal = true
+                    try {
+                        val opened = runInterruptible(Dispatchers.IO) {
+                            SystemScreenLauncher.openGlyphProgressSettings(context)
+                        }
+                        if (!opened) showToast(R.string.glyph_progress_open_failed)
+                    } finally {
+                        launchingExternal = false
+                    }
+                }
+            }
             SettingAction.SEARCH_ENGINE_SETTINGS -> {
                 if (!launchingExternal) scope.launch {
                     launchingExternal = true
