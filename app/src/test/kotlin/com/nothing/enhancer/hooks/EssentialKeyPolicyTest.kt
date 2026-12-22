@@ -5,7 +5,7 @@ import org.junit.Test
 
 class EssentialKeyPolicyTest {
     @Test fun actionValuesAreStrictAndAppSelectionIsAtomic() {
-        assertEquals(10, EssentialAction.entries.size)
+        assertEquals(11, EssentialAction.entries.size)
         for (action in EssentialAction.entries.filter { it != EssentialAction.LAUNCH })
             assertEquals(action, EssentialBinding.parse(action.value).action)
         for (invalid in listOf(
@@ -102,5 +102,57 @@ class EssentialKeyPolicyTest {
             assertEquals(0, CallHapticSession(start).update(5))
             assertEquals(2, CallHapticSession(start).update(7))
         }
+    }
+
+    @Test fun mediaActionClassificationAndHapticNoticeFollowToggleAndGestures() {
+        val mediaActions = setOf(
+            EssentialAction.PLAY_PAUSE,
+            EssentialAction.NEXT,
+            EssentialAction.PREVIOUS,
+            EssentialAction.SKIP_PREVIOUS,
+        )
+        for (action in EssentialAction.entries) {
+            assertEquals(action in mediaActions, action.isMediaAction)
+        }
+
+        assertFalse(EssentialKeyPolicy.shouldShowMediaHapticNotice(emptyMap<String, Any>()))
+        assertFalse(EssentialKeyPolicy.shouldShowMediaHapticNotice(mapOf(
+            SettingKeys.ESSENTIAL_KEY_HAPTIC to false,
+            SettingKeys.ESSENTIAL_KEY_SINGLE to "play_pause",
+        )))
+
+        assertFalse(EssentialKeyPolicy.shouldShowMediaHapticNotice(mapOf(
+            SettingKeys.ESSENTIAL_KEY_HAPTIC to true,
+            SettingKeys.ESSENTIAL_KEY_SINGLE to "flashlight",
+            SettingKeys.ESSENTIAL_KEY_DOUBLE to "screenshot",
+            SettingKeys.ESSENTIAL_KEY_TRIPLE to "launch:com.example.music",
+            SettingKeys.ESSENTIAL_KEY_LONG to "ringer",
+        )))
+
+        for (gesture in EssentialGesture.entries) {
+            for (action in mediaActions) {
+                assertTrue(EssentialKeyPolicy.shouldShowMediaHapticNotice(mapOf(
+                    SettingKeys.ESSENTIAL_KEY_HAPTIC to true,
+                    gesture.key to action.value,
+                )))
+            }
+        }
+
+        val twoMedia = mutableMapOf<String, Any>(
+            SettingKeys.ESSENTIAL_KEY_HAPTIC to true,
+            SettingKeys.ESSENTIAL_KEY_DOUBLE to "next",
+            SettingKeys.ESSENTIAL_KEY_LONG to "skip_previous",
+        )
+        assertTrue(EssentialKeyPolicy.shouldShowMediaHapticNotice(twoMedia))
+        twoMedia[SettingKeys.ESSENTIAL_KEY_DOUBLE] = "none"
+        assertTrue(EssentialKeyPolicy.shouldShowMediaHapticNotice(twoMedia))
+        twoMedia[SettingKeys.ESSENTIAL_KEY_LONG] = "flashlight"
+        assertFalse(EssentialKeyPolicy.shouldShowMediaHapticNotice(twoMedia))
+
+        twoMedia[SettingKeys.ESSENTIAL_KEY_SINGLE] = "previous"
+        twoMedia[SettingKeys.ESSENTIAL_KEY_HAPTIC] = false
+        assertFalse(EssentialKeyPolicy.shouldShowMediaHapticNotice(twoMedia))
+        twoMedia[SettingKeys.ESSENTIAL_KEY_HAPTIC] = true
+        assertTrue(EssentialKeyPolicy.shouldShowMediaHapticNotice(twoMedia))
     }
 }

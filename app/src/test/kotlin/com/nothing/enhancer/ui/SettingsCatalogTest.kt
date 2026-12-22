@@ -37,9 +37,9 @@ class SettingsCatalogTest {
     }
 
     @Test fun preservesExistingGroupsAndAddsGlyphInterfaceAndLauncherBadgeSwitches() {
-        assertEquals(listOf(8, 7, 3, 1, 6, 3, 2, 6, 5, 3, 4), settingsSections.map { it.settings.size })
+        assertEquals(listOf(8, 7, 3, 1, 6, 3, 2, 6, 5, 3, 7), settingsSections.map { it.settings.size })
         val keys = settingsSections.flatMap { it.settings }.map { it.key }
-        assertEquals(48, keys.toSet().size)
+        assertEquals(51, keys.toSet().size)
         assertEquals(listOf(
             "pref_status_bar_double_tap_to_sleep", "pref_bluetooth_battery",
             "pref_swap_wifi_mobile_icons", "pref_stacked_mobile_icons", "pref_align_battery_percentage",
@@ -65,6 +65,7 @@ class SettingsCatalogTest {
             "pref_screenshot_save_work_to_primary",
             "pref_media_legacy_glow", "pref_media_hide_explicit",
             "pref_media_center_text", "pref_media_disable_artwork_wave",
+            "pref_volume_media_control", "pref_volume_media_up", "pref_volume_media_down",
         ), keys)
         for (removed in listOf(
             "clock_show_seconds", "fix_battery_percent_alignment", "pref_launcher_anim_expo",
@@ -78,7 +79,7 @@ class SettingsCatalogTest {
 
     @Test fun preservesDependencyAndLiveVersusRestartBehaviour() {
         val settings = settingsSections.flatMap { it.settings }
-        assertEquals(37, settings.count { it.kind == SettingKind.SWITCH })
+        assertEquals(38, settings.count { it.kind == SettingKind.SWITCH })
         val qsCarrier = settings.single { it.key == SettingKeys.QS_CARRIER_INFO }
         assertEquals(SettingKind.SWITCH, qsCarrier.kind)
         assertNull(qsCarrier.dependency)
@@ -262,5 +263,30 @@ class SettingsCatalogTest {
             assertNull(setting.dependency)
             assertFalse(setting.restart)
         }
+    }
+
+    @Test fun volumeMediaControlHasDependentUpAndDownPickersInMediaSection() {
+        val media = settingsSections.single { it.title == R.string.cat_media }.settings
+        val toggle = media.single { it.key == SettingKeys.VOLUME_MEDIA_CONTROL }
+        val up = media.single { it.key == SettingKeys.VOLUME_MEDIA_UP }
+        val down = media.single { it.key == SettingKeys.VOLUME_MEDIA_DOWN }
+
+        assertEquals(SettingKind.SWITCH, toggle.kind)
+        assertEquals(R.string.pref_volume_media_control, toggle.title)
+        assertEquals(R.string.pref_volume_media_control_desc, toggle.summary)
+        assertNull(toggle.dependency)
+        assertFalse(toggle.restart)
+
+        assertEquals(SettingKind.VOLUME_MEDIA_ACTION, up.kind)
+        assertEquals(R.string.pref_volume_media_up, up.title)
+        assertNull(up.summary)
+        assertEquals(SettingKeys.VOLUME_MEDIA_CONTROL, up.dependency)
+        assertFalse(up.restart)
+
+        assertEquals(SettingKind.VOLUME_MEDIA_ACTION, down.kind)
+        assertEquals(R.string.pref_volume_media_down, down.title)
+        assertNull(down.summary)
+        assertEquals(SettingKeys.VOLUME_MEDIA_CONTROL, down.dependency)
+        assertFalse(down.restart)
     }
 }

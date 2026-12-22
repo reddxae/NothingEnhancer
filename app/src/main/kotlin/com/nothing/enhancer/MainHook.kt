@@ -13,7 +13,7 @@ import java.util.concurrent.ConcurrentHashMap
 class MainHook : XposedModule() {
     companion object {
         const val TAG = "NothingEnhancer:"
-        const val MODULE_BUILD = 1
+        const val MODULE_BUILD = 2
         const val PREFS_NAME = "settings"
         const val PKG_SYSTEMUI = "com.android.systemui"
         const val PKG_LAUNCHER = "com.nothing.launcher"
@@ -50,8 +50,8 @@ class MainHook : XposedModule() {
             PKG_BLUETOOTH -> listOf({ BluetoothVolumeHooks() })
             PKG_TELECOM -> listOf({ CallStatusHapticHooks() })
             "android" -> listOf({ SystemFrameworkHooks() }, { EssentialKeyHooks() },
-                { GlyphToyScheduleHooks() }, { CallVibrationScaleHooks() }, { OverlaySystemHooks() },
-                { WorkProfileScreenshotHooks() })
+                { VolumeMediaControlHooks() }, { GlyphToyScheduleHooks() },
+                { CallVibrationScaleHooks() }, { OverlaySystemHooks() }, { WorkProfileScreenshotHooks() })
             else -> return
         }
         if (!installed.add(scope.packageName)) return

@@ -57,6 +57,9 @@ internal object SettingKeys {
     const val MEDIA_HIDE_EXPLICIT = "pref_media_hide_explicit"
     const val MEDIA_CENTER_TEXT = "pref_media_center_text"
     const val MEDIA_NO_WAVE = "pref_media_disable_artwork_wave"
+    const val VOLUME_MEDIA_CONTROL = "pref_volume_media_control"
+    const val VOLUME_MEDIA_UP = "pref_volume_media_up"
+    const val VOLUME_MEDIA_DOWN = "pref_volume_media_down"
 
     val publicKeys = setOf(
         STATUS_BAR_DT2S, BLUETOOTH_BATTERY, SWAP_WIFI_MOBILE, STACKED_MOBILE,
@@ -73,5 +76,6 @@ internal object SettingKeys {
         LAUNCHER_RECENTS_HAPTIC, LAUNCHER_ALL_APPS_HAPTIC, LAUNCHER_DOCK_SEARCH_HAPTIC,
         CLIPBOARD_FIX_SENSITIVE_PREVIEW, OVERLAY_HIDE_A11Y_DISMISS, SCREENSHOT_SAVE_WORK_TO_PRIMARY,
         MEDIA_LEGACY_GLOW, MEDIA_HIDE_EXPLICIT, MEDIA_CENTER_TEXT, MEDIA_NO_WAVE,
+        VOLUME_MEDIA_CONTROL, VOLUME_MEDIA_UP, VOLUME_MEDIA_DOWN,
     )
 }

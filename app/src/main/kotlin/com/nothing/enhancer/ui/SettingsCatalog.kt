@@ -11,6 +11,7 @@ internal enum class SettingKind {
     SCREEN_RECORD,
     ESSENTIAL_ACTION,
     VIBRATION_STRENGTH,
+    VOLUME_MEDIA_ACTION,
     TIME,
 }
 
@@ -108,5 +109,8 @@ internal val settingsSections = listOf(
         Setting(SettingKeys.MEDIA_HIDE_EXPLICIT, R.string.pref_media_hide_explicit),
         Setting(SettingKeys.MEDIA_CENTER_TEXT, R.string.pref_media_center_text),
         Setting(SettingKeys.MEDIA_NO_WAVE, R.string.pref_media_disable_artwork_wave, R.string.pref_media_disable_artwork_wave_desc),
+        Setting(SettingKeys.VOLUME_MEDIA_CONTROL, R.string.pref_volume_media_control, R.string.pref_volume_media_control_desc),
+        Setting(SettingKeys.VOLUME_MEDIA_UP, R.string.pref_volume_media_up, kind = SettingKind.VOLUME_MEDIA_ACTION, dependency = SettingKeys.VOLUME_MEDIA_CONTROL),
+        Setting(SettingKeys.VOLUME_MEDIA_DOWN, R.string.pref_volume_media_down, kind = SettingKind.VOLUME_MEDIA_ACTION, dependency = SettingKeys.VOLUME_MEDIA_CONTROL),
     )),
 )

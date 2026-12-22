@@ -2,8 +2,11 @@ package com.nothing.enhancer.hooks
 
 internal enum class EssentialAction(val value: String) {
     NONE("none"), FLASHLIGHT("flashlight"), GLYPH("glyph"), SCREENSHOT("screenshot"),
-    PLAY_PAUSE("play_pause"), NEXT("next"), PREVIOUS("previous"), RINGER("ringer"),
-    LOCKDOWN("lockdown"), LAUNCH("launch")
+    PLAY_PAUSE("play_pause"), NEXT("next"), PREVIOUS("previous"), SKIP_PREVIOUS("skip_previous"),
+    RINGER("ringer"), LOCKDOWN("lockdown"), LAUNCH("launch");
+
+    val isMediaAction: Boolean
+        get() = this == PLAY_PAUSE || this == NEXT || this == PREVIOUS || this == SKIP_PREVIOUS
 }
 
 internal data class EssentialBinding(
@@ -72,6 +75,12 @@ internal object EssentialKeyPolicy {
     fun matches(keyCode: Int, scanCode: Int) =
         scanCode == 250 && (keyCode == 0 || keyCode == 265)
     fun nextRingerMode(mode: Int): Int = when (mode) { 2 -> 1; 1 -> 0; else -> 2 }
+    fun shouldShowMediaHapticNotice(stored: Map<String, *>): Boolean {
+        if (stored[SettingKeys.ESSENTIAL_KEY_HAPTIC] != true) return false
+        return EssentialGesture.entries.any { gesture ->
+            EssentialBinding.parse(stored[gesture.key] as? String).action.isMediaAction
+        }
+    }
 }
 
 internal class EssentialKeyOwnership {

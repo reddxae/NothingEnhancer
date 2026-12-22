@@ -16,6 +16,7 @@
     <string name="essential_triple_press">Triple press</string>
     <string name="essential_long_press">Long press</string>
     <string name="pref_essential_key_haptic">Haptic feedback on action run</string>
+    <string name="pref_essential_key_haptic_media_note">Haptic feedback will not play on media actions</string>
     <string name="cat_glyph_interface">Glyph Interface</string>
     <string name="pref_glyph_toy_aod_schedule">Schedule Always-on Glyph Toy</string>
     <string name="glyph_toy_aod_auto_enabled">Always-on Glyph Toy is now enabled</string>
@@ -36,8 +37,9 @@
     <string name="essential_action_glyph">Toggle Glyph light</string>
     <string name="essential_action_screenshot">Take screenshot</string>
     <string name="essential_action_play_pause">Play/Pause media</string>
-    <string name="essential_action_next">Next track</string>
-    <string name="essential_action_previous">Previous track</string>
+    <string name="essential_action_next">Forward track</string>
+    <string name="essential_action_previous">Rewind track</string>
+    <string name="essential_action_skip_previous">Previous track</string>
     <string name="essential_action_ringer">Cycle ringer mode</string>
     <string name="essential_action_lockdown">Lockdown</string>
     <string name="essential_action_launch">Launch app</string>
@@ -134,6 +136,13 @@
     <string name="pref_media_center_text">Center title and artist beside Play button</string>
     <string name="pref_media_disable_artwork_wave">Disable artwork wave</string>
     <string name="pref_media_disable_artwork_wave_desc">Prevent the long floating wave over the cover after Play. Button ripples remain enabled</string>
+    <string name="pref_volume_media_control">Use volume keys to control media</string>
+    <string name="pref_volume_media_control_desc">Long-press volume keys while the screen is off to skip tracks</string>
+    <string name="pref_volume_media_up">Volume up</string>
+    <string name="pref_volume_media_down">Volume down</string>
+    <string name="volume_media_next">Forward track</string>
+    <string name="volume_media_previous">Rewind track</string>
+    <string name="volume_media_skip_previous">Previous track</string>
     <string name="restart_systemui">Restart SystemUI</string>
     <string name="systemui_restarted">SystemUI restarted</string>
     <string name="restart_failed">Could not restart SystemUI. Grant root access and try again</string>

@@ -30,11 +30,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.nothing.enhancer.R
+import com.nothing.enhancer.hooks.EssentialKeyPolicy
 import com.nothing.enhancer.hooks.GlyphToyScheduleHooks
 import com.nothing.enhancer.hooks.GlyphToySchedulePolicy
 import com.nothing.enhancer.hooks.ScreenRecordPreference
 import com.nothing.enhancer.hooks.SettingKeys
 import com.nothing.enhancer.hooks.CallVibrationStrength
+import com.nothing.enhancer.hooks.VolumeMediaAction
+import com.nothing.enhancer.hooks.VolumeMediaControlPolicy
 import java.util.Calendar
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -136,22 +139,33 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
                         preferences.edit().putBoolean(setting.key, isChecked).apply()
                         setting.restartTarget?.let { target -> showToast(target.messageRes) }
                     }
-                    val summary = when (setting.kind) {
-                        SettingKind.ESSENTIAL_ACTION -> essentialActionSummary(values[setting.key] as? String)
-                        SettingKind.VIBRATION_STRENGTH -> stringResource(when (CallVibrationStrength.normalize(values[setting.key] as? String)) {
+                    val summary = when {
+                        setting.key == SettingKeys.ESSENTIAL_KEY_HAPTIC ->
+                            if (EssentialKeyPolicy.shouldShowMediaHapticNotice(values)) {
+                                stringResource(R.string.pref_essential_key_haptic_media_note)
+                            } else {
+                                null
+                            }
+                        setting.kind == SettingKind.ESSENTIAL_ACTION -> essentialActionSummary(values[setting.key] as? String)
+                        setting.kind == SettingKind.VIBRATION_STRENGTH -> stringResource(when (CallVibrationStrength.normalize(values[setting.key] as? String)) {
                             CallVibrationStrength.SYSTEM_DEFAULT -> R.string.vibration_strength_system_default
                             CallVibrationStrength.LOW -> R.string.vibration_strength_low
                             CallVibrationStrength.MEDIUM -> R.string.vibration_strength_medium
                             CallVibrationStrength.HIGH -> R.string.vibration_strength_high
                         })
-                        SettingKind.WEEKDAY_SIZE -> stringResource(if (values[setting.key] == "small") R.string.clock_dow_size_small else R.string.clock_dow_size_normal)
-                        SettingKind.SCREEN_RECORD -> stringResource(when (ScreenRecordPreference.normalize(values[setting.key] as? String)) {
+                        setting.kind == SettingKind.WEEKDAY_SIZE -> stringResource(if (values[setting.key] == "small") R.string.clock_dow_size_small else R.string.clock_dow_size_normal)
+                        setting.kind == SettingKind.SCREEN_RECORD -> stringResource(when (ScreenRecordPreference.normalize(values[setting.key] as? String)) {
                             ScreenRecordPreference.THIS_SCREEN -> R.string.screen_record_this_screen
                             ScreenRecordPreference.REMEMBER -> R.string.screen_record_remember
                             else -> R.string.screen_record_one_app
                         })
-                        SettingKind.TIME -> formatTimeSummary(context, storedMinuteOfDay(values, setting.key))
-                        SettingKind.SEARCH -> searchEntriesSummary(values)
+                        setting.kind == SettingKind.VOLUME_MEDIA_ACTION -> stringResource(when (VolumeMediaControlPolicy.actionForSetting(setting.key, values[setting.key] as? String)) {
+                            VolumeMediaAction.NEXT -> R.string.volume_media_next
+                            VolumeMediaAction.PREVIOUS -> R.string.volume_media_previous
+                            VolumeMediaAction.SKIP_PREVIOUS -> R.string.volume_media_skip_previous
+                        })
+                        setting.kind == SettingKind.TIME -> formatTimeSummary(context, storedMinuteOfDay(values, setting.key))
+                        setting.kind == SettingKind.SEARCH -> searchEntriesSummary(values)
                         else -> setting.summary?.let { stringResource(it) }
                     }
                     val splitAction = setting.action?.takeIf { setting.kind == SettingKind.SWITCH }
@@ -211,21 +225,33 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
         }
     }
     dialog?.let { setting ->
-        if (setting.kind == SettingKind.WEEKDAY_SIZE || setting.kind == SettingKind.SCREEN_RECORD || setting.kind == SettingKind.VIBRATION_STRENGTH) {
+        if (setting.kind == SettingKind.WEEKDAY_SIZE || setting.kind == SettingKind.SCREEN_RECORD ||
+            setting.kind == SettingKind.VIBRATION_STRENGTH || setting.kind == SettingKind.VOLUME_MEDIA_ACTION) {
             AlertDialog(onDismissRequest = { dialog = null }, title = { Text(stringResource(setting.title)) },
                 text = {
                     Column {
                           val recording = setting.kind == SettingKind.SCREEN_RECORD
                           val vibration = setting.kind == SettingKind.VIBRATION_STRENGTH
-                          val current = if (vibration) CallVibrationStrength.normalize(values[setting.key] as? String).value
-                              else if (recording) ScreenRecordPreference.normalize(values[setting.key] as? String)
-                             else values[setting.key] as? String ?: "normal"
-                          val choices = if (vibration) listOf("system" to R.string.vibration_strength_system_default, "low" to R.string.vibration_strength_low,
-                              "medium" to R.string.vibration_strength_medium, "high" to R.string.vibration_strength_high)
-                              else if (recording) listOf(ScreenRecordPreference.ONE_APP to R.string.screen_record_one_app,
-                             ScreenRecordPreference.THIS_SCREEN to R.string.screen_record_this_screen,
-                             ScreenRecordPreference.REMEMBER to R.string.screen_record_remember)
-                             else listOf("normal" to R.string.clock_dow_size_normal, "small" to R.string.clock_dow_size_small)
+                          val volumeMedia = setting.kind == SettingKind.VOLUME_MEDIA_ACTION
+                          val current = when {
+                              vibration -> CallVibrationStrength.normalize(values[setting.key] as? String).value
+                              recording -> ScreenRecordPreference.normalize(values[setting.key] as? String)
+                              volumeMedia -> VolumeMediaControlPolicy.actionForSetting(setting.key, values[setting.key] as? String).value
+                              else -> values[setting.key] as? String ?: "normal"
+                          }
+                          val choices = when {
+                              vibration -> listOf("system" to R.string.vibration_strength_system_default, "low" to R.string.vibration_strength_low,
+                                  "medium" to R.string.vibration_strength_medium, "high" to R.string.vibration_strength_high)
+                              recording -> listOf(ScreenRecordPreference.ONE_APP to R.string.screen_record_one_app,
+                                  ScreenRecordPreference.THIS_SCREEN to R.string.screen_record_this_screen,
+                                  ScreenRecordPreference.REMEMBER to R.string.screen_record_remember)
+                              volumeMedia -> listOf(
+                                  VolumeMediaAction.NEXT.value to R.string.volume_media_next,
+                                  VolumeMediaAction.PREVIOUS.value to R.string.volume_media_previous,
+                                  VolumeMediaAction.SKIP_PREVIOUS.value to R.string.volume_media_skip_previous,
+                              )
+                              else -> listOf("normal" to R.string.clock_dow_size_normal, "small" to R.string.clock_dow_size_small)
+                          }
                          choices.forEach { (value, title) ->
                             Row(Modifier.fillMaxWidth().selectable(current == value, role = Role.RadioButton, onClick = {
                                 preferences.edit().putString(setting.key, value).apply(); dialog = null

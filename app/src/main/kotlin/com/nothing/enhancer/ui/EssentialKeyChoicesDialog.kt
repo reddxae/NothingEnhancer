@@ -57,6 +57,7 @@ private val EssentialAction.title: Int get() = when (this) {
     EssentialAction.PLAY_PAUSE -> R.string.essential_action_play_pause
     EssentialAction.NEXT -> R.string.essential_action_next
     EssentialAction.PREVIOUS -> R.string.essential_action_previous
+    EssentialAction.SKIP_PREVIOUS -> R.string.essential_action_skip_previous
     EssentialAction.RINGER -> R.string.essential_action_ringer
     EssentialAction.LOCKDOWN -> R.string.essential_action_lockdown
     EssentialAction.LAUNCH -> R.string.essential_action_launch

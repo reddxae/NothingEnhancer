@@ -80,6 +80,12 @@ class EssentialKeyActionsHooks : HookModule {
             if (!call.hasThrowable() && !registered) {
                 val context = call.thisObject as Context
                 val handler = Handler(Looper.getMainLooper())
+                val trackSkipper = MediaTrackSkipper(handler) { key ->
+                    val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+                    val time = SystemClock.uptimeMillis()
+                    audio.dispatchMediaKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_DOWN, key, 0))
+                    audio.dispatchMediaKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_UP, key, 0))
+                }
                 val screenshotHelper = lazy { screenshotConstructor.newInstance(context) }
                 val lockPatternUtils = lazy { lockPatternUtilsConstructor.newInstance(context) }
                 val receiver = object : BroadcastReceiver() {
@@ -115,6 +121,9 @@ class EssentialKeyActionsHooks : HookModule {
                                     fun() { val time = SystemClock.uptimeMillis()
                                         audio.dispatchMediaKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_DOWN, key, 0))
                                         audio.dispatchMediaKeyEvent(KeyEvent(time, time, KeyEvent.ACTION_UP, key, 0)) }
+                                }
+                                EssentialAction.SKIP_PREVIOUS -> {
+                                    fun() { trackSkipper.skipToPrevious(ctx) }
                                 }
                                 EssentialAction.RINGER -> {
                                     val audio = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -173,7 +182,7 @@ class EssentialKeyActionsHooks : HookModule {
                                 }
                                 EssentialAction.NONE -> return
                             }
-                            if (prefs.getBoolean(SettingKeys.ESSENTIAL_KEY_HAPTIC, false)) {
+                            if (prefs.getBoolean(SettingKeys.ESSENTIAL_KEY_HAPTIC, false) && !binding.action.isMediaAction) {
                                 try { Reflect.callMethod(ctx.getSystemService(Vibrator::class.java),
                                     "performHapticFeedback", POWER_MENU_HAPTIC, "Nothing Enhancer Essential Key", 0, 0) }
                                 catch (error: Throwable) { Hooks.unavailable("EssentialKeyActionsHooks", "haptic", error) }
