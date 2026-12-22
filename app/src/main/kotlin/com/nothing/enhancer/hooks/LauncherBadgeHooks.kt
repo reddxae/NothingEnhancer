@@ -16,6 +16,8 @@ class LauncherBadgeHooks : HookModule {
         private const val UTILITIES = "com.android.launcher3.Utilities"
         private const val ITEM_INFO = "com.android.launcher3.model.data.ItemInfo"
         private const val ITEM_INFO_WITH_ICON = "com.android.launcher3.model.data.ItemInfoWithIcon"
+        private const val TASK_ICON_CACHE = "com.android.quickstep.TaskIconCache"
+        private const val RECENTS_TASK = "com.android.systemui.shared.recents.model.Task"
         private const val FLAG_WORK = 1
         private const val FLAG_INSTANT = 2
         private const val FLAG_PRIVATE = 8
@@ -27,6 +29,27 @@ class LauncherBadgeHooks : HookModule {
         if (scope.packageName != MainHook.PKG_LAUNCHER) return
         val bitmapInfoClass = Reflect.findClassIfExists(BITMAP_INFO, scope.classLoader) ?: return
         val itemInfoWithIconClass = Reflect.findClassIfExists(ITEM_INFO_WITH_ICON, scope.classLoader)
+        val taskIconDepth = ThreadLocal<Int>()
+
+        val taskIconCacheClass = Reflect.findClassIfExists(TASK_ICON_CACHE, scope.classLoader)
+        val taskClass = Reflect.findClassIfExists(RECENTS_TASK, scope.classLoader)
+        val getCacheEntry = if (taskIconCacheClass != null && taskClass != null) {
+            runCatching { Reflect.method(taskIconCacheClass, "getCacheEntry", taskClass) }.getOrNull()
+        } else {
+            null
+        }
+        if (getCacheEntry != null) {
+            Hooks.hook(
+                getCacheEntry,
+                intercept(
+                    before = { taskIconDepth.set((taskIconDepth.get() ?: 0) + 1) },
+                    after = {
+                        val next = (taskIconDepth.get() ?: 0) - 1
+                        if (next <= 0) taskIconDepth.remove() else taskIconDepth.set(next)
+                    },
+                ),
+            )
+        }
 
         val getBadgeMethod = runCatching {
             Reflect.method(
@@ -52,7 +75,7 @@ class LauncherBadgeHooks : HookModule {
                 return@before
             }
 
-            if (hideWork) {
+            if (hideWork && (taskIconDepth.get() ?: 0) <= 0) {
                 val flags = runCatching { Reflect.getIntField(info, "flags") }.getOrDefault(0)
                 if ((flags and FLAG_WORK) != 0 && (flags and FLAG_INSTANT) == 0) {
                     call.result = null
