@@ -89,6 +89,7 @@ internal val settingsSections = listOf(
     SettingsSection(R.string.cat_launcher, listOf(
         Setting(SettingKeys.RECENTS_KILL, R.string.pref_recents_kill_app, R.string.pref_recents_kill_app_desc),
         Setting(SettingKeys.LAUNCHER_FIX_PREDICTIVE_BACK, R.string.pref_launcher_fix_predictive_back, R.string.pref_launcher_fix_predictive_back_desc),
+        Setting(SettingKeys.LAUNCHER_FIX_WORK_STUTTERS, R.string.pref_launcher_fix_work_stutters, R.string.pref_launcher_fix_work_stutters_desc),
         Setting(SettingKeys.LAUNCHER_HIDE_SHORTCUT_BADGES, R.string.pref_launcher_hide_shortcut_badges, restartTarget = RestartTarget.LAUNCHER),
         Setting(SettingKeys.LAUNCHER_HIDE_WORK_BADGES, R.string.pref_launcher_hide_work_badges, restartTarget = RestartTarget.LAUNCHER),
         Setting(SettingKeys.LAUNCHER_RECENTS_HAPTIC, R.string.pref_launcher_recents_haptic),

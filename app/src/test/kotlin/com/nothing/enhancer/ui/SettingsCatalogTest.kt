@@ -37,9 +37,9 @@ class SettingsCatalogTest {
     }
 
     @Test fun preservesExistingGroupsAndAddsGlyphInterfaceAndLauncherBadgeSwitches() {
-        assertEquals(listOf(8, 7, 3, 1, 6, 4, 2, 6, 5, 5, 7), settingsSections.map { it.settings.size })
+        assertEquals(listOf(8, 7, 3, 1, 6, 4, 2, 7, 5, 5, 7), settingsSections.map { it.settings.size })
         val keys = settingsSections.flatMap { it.settings }.map { it.key }
-        assertEquals(54, keys.toSet().size)
+        assertEquals(55, keys.toSet().size)
         assertEquals(listOf(
             "pref_status_bar_double_tap_to_sleep", "pref_bluetooth_battery",
             "pref_swap_wifi_mobile_icons", "pref_stacked_mobile_icons", "pref_align_battery_percentage",
@@ -56,6 +56,7 @@ class SettingsCatalogTest {
             "pref_call_status_haptic", "pref_call_vibration_strength",
             "pref_recents_kill_app",
             "pref_launcher_fix_predictive_back",
+            "pref_launcher_fix_work_stutters",
             "pref_launcher_hide_shortcut_badges", "pref_launcher_hide_work_badges",
             "pref_launcher_recents_haptic", "pref_launcher_all_apps_haptic",
             "pref_hidden_search_entries", "action_search_engine_settings",
@@ -80,7 +81,7 @@ class SettingsCatalogTest {
 
     @Test fun preservesDependencyAndLiveVersusRestartBehaviour() {
         val settings = settingsSections.flatMap { it.settings }
-        assertEquals(41, settings.count { it.kind == SettingKind.SWITCH })
+        assertEquals(42, settings.count { it.kind == SettingKind.SWITCH })
         val qsCarrier = settings.single { it.key == SettingKeys.QS_CARRIER_INFO }
         assertEquals(SettingKind.SWITCH, qsCarrier.kind)
         assertNull(qsCarrier.dependency)
@@ -117,6 +118,12 @@ class SettingsCatalogTest {
         assertFalse(predictiveBackFix.restart)
         assertEquals(R.string.pref_launcher_fix_predictive_back, predictiveBackFix.title)
         assertEquals(R.string.pref_launcher_fix_predictive_back_desc, predictiveBackFix.summary)
+        val workStuttersFix = settings.single { it.key == SettingKeys.LAUNCHER_FIX_WORK_STUTTERS }
+        assertEquals(SettingKind.SWITCH, workStuttersFix.kind)
+        assertNull(workStuttersFix.dependency)
+        assertFalse(workStuttersFix.restart)
+        assertEquals(R.string.pref_launcher_fix_work_stutters, workStuttersFix.title)
+        assertEquals(R.string.pref_launcher_fix_work_stutters_desc, workStuttersFix.summary)
         val lockscreenWakeSync = settings.single { it.key == SettingKeys.LOCKSCREEN_FIX_WAKE_SYNC }
         assertEquals(SettingKind.SWITCH, lockscreenWakeSync.kind)
         assertNull(lockscreenWakeSync.dependency)

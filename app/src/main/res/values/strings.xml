@@ -122,6 +122,8 @@
     <string name="pref_launcher_fix_search_results_settings_desc">Hide unavailable sources, fix missing icons, and open results with default apps</string>
     <string name="pref_launcher_fix_predictive_back">Fix predictive back to home</string>
     <string name="pref_launcher_fix_predictive_back_desc">Fix 2-second app-exit freezes and jerky home zoom bounce on predictive back</string>
+    <string name="pref_launcher_fix_work_stutters">Fix work profile and drawer stutters</string>
+    <string name="pref_launcher_fix_work_stutters_desc">Eliminate touch freezes after work apps and drawer tab stutters</string>
     <string name="pref_launcher_hide_shortcut_badges">Hide shortcut app badges</string>
     <string name="pref_launcher_hide_work_badges">Hide work profile badges</string>
     <string name="pref_launcher_recents_haptic">Haptic feedback in Recents</string>

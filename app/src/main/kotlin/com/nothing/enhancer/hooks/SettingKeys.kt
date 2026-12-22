@@ -44,6 +44,7 @@ internal object SettingKeys {
     const val LAUNCHER_FIX_SEARCH_WITH_LAUNCH = "pref_launcher_fix_search_with_launch"
     const val LAUNCHER_FIX_SEARCH_RESULTS_SETTINGS = "pref_launcher_fix_search_results_settings"
     const val LAUNCHER_FIX_PREDICTIVE_BACK = "pref_launcher_fix_predictive_back"
+    const val LAUNCHER_FIX_WORK_STUTTERS = "pref_launcher_fix_work_stutters"
     const val LAUNCHER_HIDE_SHORTCUT_BADGES = "pref_launcher_hide_shortcut_badges"
     const val LAUNCHER_HIDE_WORK_BADGES = "pref_launcher_hide_work_badges"
     const val LAUNCHER_RECENTS_HAPTIC = "pref_launcher_recents_haptic"
@@ -75,6 +76,7 @@ internal object SettingKeys {
         CALL_STATUS_HAPTIC, CALL_VIBRATION_STRENGTH,
         RECENTS_KILL, HIDDEN_SEARCH_ENTRIES, LAUNCHER_FIX_SEARCH_WITH_LAUNCH,
         LAUNCHER_FIX_SEARCH_RESULTS_SETTINGS, LAUNCHER_FIX_PREDICTIVE_BACK,
+        LAUNCHER_FIX_WORK_STUTTERS,
         LAUNCHER_HIDE_SHORTCUT_BADGES, LAUNCHER_HIDE_WORK_BADGES,
         LAUNCHER_RECENTS_HAPTIC, LAUNCHER_ALL_APPS_HAPTIC, LAUNCHER_DOCK_SEARCH_HAPTIC,
         CLIPBOARD_FIX_SENSITIVE_PREVIEW, OVERLAY_HIDE_A11Y_DISMISS, SCREENSHOT_SAVE_WORK_TO_PRIMARY,

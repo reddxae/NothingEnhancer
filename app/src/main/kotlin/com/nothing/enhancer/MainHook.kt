@@ -47,7 +47,8 @@ class MainHook : XposedModule() {
                 { QsCollapsedBrightnessHooks() }, { QsTileLabelFadeHooks() }, { ScreenRecordPreferenceHooks() },
                 { EssentialKeyActionsHooks() }, { SystemUiPredictiveBackHooks() },
                 { LockScreenWakeSyncHooks() }, { OverlayHooks() }, { WorkProfileScreenshotHooks() })
-            PKG_LAUNCHER -> listOf({ RecentsKillHooks() }, { EssentialSearchHooks() }, { LauncherBadgeHooks() }, { LauncherHapticHooks() }, { LauncherPredictiveBackHooks() })
+            PKG_LAUNCHER -> listOf({ RecentsKillHooks() }, { EssentialSearchHooks() }, { LauncherBadgeHooks() },
+                { LauncherHapticHooks() }, { LauncherPredictiveBackHooks() }, { WorkProfileStutterHooks() })
             PKG_UNIVERSAL_SEARCH -> listOf({ UniversalSearchSettingsHooks() })
             PKG_BLUETOOTH -> listOf({ BluetoothVolumeHooks() })
             PKG_TELECOM -> listOf({ CallStatusHapticHooks() })
@@ -55,7 +56,8 @@ class MainHook : XposedModule() {
             PKG_GLYPH_NOTIFICATION -> listOf({ GlyphProgressHooks() })
             "android" -> listOf({ SystemFrameworkHooks() }, { EssentialKeyHooks() },
                 { VolumeMediaControlHooks() }, { GlyphToyScheduleHooks() },
-                { CallVibrationScaleHooks() }, { OverlaySystemHooks() }, { WorkProfileScreenshotHooks() })
+                { CallVibrationScaleHooks() }, { OverlaySystemHooks() }, { WorkProfileScreenshotHooks() },
+                { WorkProfileStutterHooks() })
             else -> return
         }
         if (!installed.add(scope.packageName)) return
