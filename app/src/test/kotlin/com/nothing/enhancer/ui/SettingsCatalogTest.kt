@@ -37,9 +37,9 @@ class SettingsCatalogTest {
     }
 
     @Test fun preservesExistingGroupsAndAddsGlyphInterfaceAndLauncherBadgeSwitches() {
-        assertEquals(listOf(8, 7, 3, 1, 6, 3, 2, 6, 5, 2, 4), settingsSections.map { it.settings.size })
+        assertEquals(listOf(8, 7, 3, 1, 6, 3, 2, 6, 5, 3, 4), settingsSections.map { it.settings.size })
         val keys = settingsSections.flatMap { it.settings }.map { it.key }
-        assertEquals(47, keys.toSet().size)
+        assertEquals(48, keys.toSet().size)
         assertEquals(listOf(
             "pref_status_bar_double_tap_to_sleep", "pref_bluetooth_battery",
             "pref_swap_wifi_mobile_icons", "pref_stacked_mobile_icons", "pref_align_battery_percentage",
@@ -62,6 +62,7 @@ class SettingsCatalogTest {
             "pref_launcher_fix_search_results_settings",
             "pref_launcher_dock_search_haptic",
             "pref_clipboard_fix_sensitive_preview", "pref_overlay_hide_a11y_dismiss",
+            "pref_screenshot_save_work_to_primary",
             "pref_media_legacy_glow", "pref_media_hide_explicit",
             "pref_media_center_text", "pref_media_disable_artwork_wave",
         ), keys)
@@ -77,7 +78,7 @@ class SettingsCatalogTest {
 
     @Test fun preservesDependencyAndLiveVersusRestartBehaviour() {
         val settings = settingsSections.flatMap { it.settings }
-        assertEquals(36, settings.count { it.kind == SettingKind.SWITCH })
+        assertEquals(37, settings.count { it.kind == SettingKind.SWITCH })
         val qsCarrier = settings.single { it.key == SettingKeys.QS_CARRIER_INFO }
         assertEquals(SettingKind.SWITCH, qsCarrier.kind)
         assertNull(qsCarrier.dependency)
@@ -246,6 +247,7 @@ class SettingsCatalogTest {
             listOf(
                 SettingKeys.CLIPBOARD_FIX_SENSITIVE_PREVIEW,
                 SettingKeys.OVERLAY_HIDE_A11Y_DISMISS,
+                SettingKeys.SCREENSHOT_SAVE_WORK_TO_PRIMARY,
             ),
             overlays.map { it.key },
         )
@@ -253,6 +255,8 @@ class SettingsCatalogTest {
         assertEquals(R.string.pref_clipboard_fix_sensitive_preview_desc, overlays[0].summary)
         assertEquals(R.string.pref_overlay_hide_a11y_dismiss, overlays[1].title)
         assertEquals(R.string.pref_overlay_hide_a11y_dismiss_desc, overlays[1].summary)
+        assertEquals(R.string.pref_screenshot_save_work_to_primary, overlays[2].title)
+        assertEquals(R.string.pref_screenshot_save_work_to_primary_desc, overlays[2].summary)
         for (setting in overlays) {
             assertEquals(SettingKind.SWITCH, setting.kind)
             assertNull(setting.dependency)

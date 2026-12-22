@@ -44,13 +44,14 @@ class MainHook : XposedModule() {
                 { MediaArtworkWaveHooks() }, { QsHeaderActionsHooks() }, { QsCarrierGroupHooks() },
                 { QsCollapsedBrightnessHooks() }, { QsTileLabelFadeHooks() }, { ScreenRecordPreferenceHooks() },
                 { EssentialKeyActionsHooks() }, { SystemUiPredictiveBackHooks() },
-                { LockScreenWakeSyncHooks() }, { OverlayHooks() })
+                { LockScreenWakeSyncHooks() }, { OverlayHooks() }, { WorkProfileScreenshotHooks() })
             PKG_LAUNCHER -> listOf({ RecentsKillHooks() }, { EssentialSearchHooks() }, { LauncherBadgeHooks() }, { LauncherHapticHooks() }, { LauncherPredictiveBackHooks() })
             PKG_UNIVERSAL_SEARCH -> listOf({ UniversalSearchSettingsHooks() })
             PKG_BLUETOOTH -> listOf({ BluetoothVolumeHooks() })
             PKG_TELECOM -> listOf({ CallStatusHapticHooks() })
             "android" -> listOf({ SystemFrameworkHooks() }, { EssentialKeyHooks() },
-                { GlyphToyScheduleHooks() }, { CallVibrationScaleHooks() }, { OverlaySystemHooks() })
+                { GlyphToyScheduleHooks() }, { CallVibrationScaleHooks() }, { OverlaySystemHooks() },
+                { WorkProfileScreenshotHooks() })
             else -> return
         }
         if (!installed.add(scope.packageName)) return
