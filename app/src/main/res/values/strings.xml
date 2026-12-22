@@ -139,6 +139,8 @@
     <string name="pref_screenshot_work_flash">Enable screenshot flash for work profile</string>
     <string name="pref_screenshot_work_flash_disabled_personal">Personal profile saving mode is enabled</string>
     <string name="pref_screenshot_work_flash_disabled_global">Screenshot flash is disabled globally</string>
+    <string name="pref_screenshot_three_finger_fix">Improve three-finger swipe gesture sensitivity</string>
+    <string name="screenshot_gesture_open_failed">Could not open Screenshot gesture settings</string>
     <string name="pref_media_legacy_glow">Pre-Android 16 player glow</string>
     <string name="pref_media_hide_explicit">Hide explicit icon</string>
     <string name="pref_media_center_text">Center title and artist beside Play button</string>

@@ -37,9 +37,9 @@ class SettingsCatalogTest {
     }
 
     @Test fun preservesExistingGroupsAndAddsGlyphInterfaceAndLauncherBadgeSwitches() {
-        assertEquals(listOf(8, 7, 3, 1, 6, 4, 2, 7, 5, 5, 7), settingsSections.map { it.settings.size })
+        assertEquals(listOf(8, 7, 3, 1, 6, 4, 2, 7, 5, 6, 7), settingsSections.map { it.settings.size })
         val keys = settingsSections.flatMap { it.settings }.map { it.key }
-        assertEquals(55, keys.toSet().size)
+        assertEquals(56, keys.toSet().size)
         assertEquals(listOf(
             "pref_status_bar_double_tap_to_sleep", "pref_bluetooth_battery",
             "pref_swap_wifi_mobile_icons", "pref_stacked_mobile_icons", "pref_align_battery_percentage",
@@ -65,6 +65,7 @@ class SettingsCatalogTest {
             "pref_launcher_dock_search_haptic",
             "pref_clipboard_fix_sensitive_preview", "pref_overlay_hide_a11y_dismiss",
             "pref_screenshot_save_work_to_primary", "pref_screenshot_disable_flash", "pref_screenshot_work_flash",
+            "pref_screenshot_three_finger_fix",
             "pref_media_legacy_glow", "pref_media_hide_explicit",
             "pref_media_center_text", "pref_media_disable_artwork_wave",
             "pref_volume_media_control", "pref_volume_media_up", "pref_volume_media_down",
@@ -81,7 +82,7 @@ class SettingsCatalogTest {
 
     @Test fun preservesDependencyAndLiveVersusRestartBehaviour() {
         val settings = settingsSections.flatMap { it.settings }
-        assertEquals(42, settings.count { it.kind == SettingKind.SWITCH })
+        assertEquals(43, settings.count { it.kind == SettingKind.SWITCH })
         val qsCarrier = settings.single { it.key == SettingKeys.QS_CARRIER_INFO }
         assertEquals(SettingKind.SWITCH, qsCarrier.kind)
         assertNull(qsCarrier.dependency)
@@ -266,6 +267,7 @@ class SettingsCatalogTest {
                 SettingKeys.SCREENSHOT_SAVE_WORK_TO_PRIMARY,
                 SettingKeys.SCREENSHOT_DISABLE_FLASH,
                 SettingKeys.SCREENSHOT_WORK_FLASH,
+                SettingKeys.SCREENSHOT_THREE_FINGER_FIX,
             ),
             overlays.map { it.key },
         )
@@ -279,6 +281,9 @@ class SettingsCatalogTest {
         assertNull(overlays[3].summary)
         assertEquals(R.string.pref_screenshot_work_flash, overlays[4].title)
         assertNull(overlays[4].summary)
+        assertEquals(R.string.pref_screenshot_three_finger_fix, overlays[5].title)
+        assertNull(overlays[5].summary)
+        assertEquals(SettingAction.SCREENSHOT_GESTURE_SETTINGS, overlays[5].action)
         for (setting in overlays) {
             assertEquals(SettingKind.SWITCH, setting.kind)
             assertNull(setting.dependency)

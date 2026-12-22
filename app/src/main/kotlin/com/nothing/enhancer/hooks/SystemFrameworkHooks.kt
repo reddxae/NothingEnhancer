@@ -18,6 +18,8 @@ class SystemFrameworkHooks : HookModule {
         const val SEARCH_ENGINE_SETTINGS_ACTIVITY = "com.nothing.universal.search.settings.SearchEngineSettingsActivity"
         const val ACTION_OPEN_GLYPH_PROGRESS_SETTINGS = "com.nothing.enhancer.OPEN_GLYPH_PROGRESS_SETTINGS"
         const val GLYPH_PROGRESS_SETTINGS_ACTION = "com.nothing.settings.glyph.progress.ACTION_MAIN_SETTINGS"
+        const val ACTION_OPEN_SCREENSHOT_GESTURE_SETTINGS = "com.nothing.enhancer.OPEN_SCREENSHOT_GESTURE_SETTINGS"
+        const val SCREENSHOT_GESTURE_SETTINGS_ACTION = "com.nothing.settings.gestures.ACTION_GESTURE_SCREENSHOT"
     }
     private var registered = false
     private var activityManager: Any? = null
@@ -98,6 +100,9 @@ class SystemFrameworkHooks : HookModule {
                     ACTION_OPEN_GLYPH_PROGRESS_SETTINGS -> {
                         if (openGlyphProgressSettings(ctx)) resultCode = Activity.RESULT_OK
                     }
+                    ACTION_OPEN_SCREENSHOT_GESTURE_SETTINGS -> {
+                        if (openScreenshotGestureSettings(ctx)) resultCode = Activity.RESULT_OK
+                    }
                     else -> prefs.forceReload()
                 }
             }
@@ -106,6 +111,7 @@ class SystemFrameworkHooks : HookModule {
             addAction("com.nothing.enhancer.PREFERENCES_CHANGED")
             addAction(ACTION_OPEN_SEARCH_ENGINE_SETTINGS)
             addAction(ACTION_OPEN_GLYPH_PROGRESS_SETTINGS)
+            addAction(ACTION_OPEN_SCREENSHOT_GESTURE_SETTINGS)
         }, ModuleBroadcasts.PREFERENCES_PERMISSION)
         context.registerReceiver(changes, IntentFilter().apply {
             addAction(Intent.ACTION_USER_UNLOCKED)
@@ -183,6 +189,14 @@ class SystemFrameworkHooks : HookModule {
             .setPackage(MainHook.PKG_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         "Glyph Progress settings",
+    )
+
+    private fun openScreenshotGestureSettings(context: Context): Boolean = openPrivilegedActivity(
+        context,
+        Intent(SCREENSHOT_GESTURE_SETTINGS_ACTION)
+            .setPackage(MainHook.PKG_SETTINGS)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        "Screenshot gesture settings",
     )
 
     private fun openPrivilegedActivity(context: Context, target: Intent, label: String): Boolean {

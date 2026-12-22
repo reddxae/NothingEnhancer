@@ -19,6 +19,7 @@ internal enum class SettingAction {
     GLYPH_TOY_AOD_SETTINGS,
     GLYPH_PROGRESS_SETTINGS,
     SEARCH_ENGINE_SETTINGS,
+    SCREENSHOT_GESTURE_SETTINGS,
 }
 
 internal enum class RestartTarget(val messageRes: Int) {
@@ -108,6 +109,7 @@ internal val settingsSections = listOf(
         Setting(SettingKeys.SCREENSHOT_SAVE_WORK_TO_PRIMARY, R.string.pref_screenshot_save_work_to_primary, R.string.pref_screenshot_save_work_to_primary_desc),
         Setting(SettingKeys.SCREENSHOT_DISABLE_FLASH, R.string.pref_screenshot_disable_flash),
         Setting(SettingKeys.SCREENSHOT_WORK_FLASH, R.string.pref_screenshot_work_flash),
+        Setting(SettingKeys.SCREENSHOT_THREE_FINGER_FIX, R.string.pref_screenshot_three_finger_fix, action = SettingAction.SCREENSHOT_GESTURE_SETTINGS),
     )),
     SettingsSection(R.string.cat_media, listOf(
         Setting(SettingKeys.MEDIA_LEGACY_GLOW, R.string.pref_media_legacy_glow, restartTarget = RestartTarget.SYSTEM_UI),

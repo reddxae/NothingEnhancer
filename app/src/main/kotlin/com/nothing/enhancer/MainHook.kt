@@ -57,7 +57,7 @@ class MainHook : XposedModule() {
             "android" -> listOf({ SystemFrameworkHooks() }, { EssentialKeyHooks() },
                 { VolumeMediaControlHooks() }, { GlyphToyScheduleHooks() },
                 { CallVibrationScaleHooks() }, { OverlaySystemHooks() }, { WorkProfileScreenshotHooks() },
-                { WorkProfileStutterHooks() })
+                { WorkProfileStutterHooks() }, { ThreeFingerScreenshotHooks() })
             else -> return
         }
         if (!installed.add(scope.packageName)) return

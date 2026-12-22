@@ -93,6 +93,19 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
                     }
                 }
             }
+            SettingAction.SCREENSHOT_GESTURE_SETTINGS -> {
+                if (!launchingExternal) scope.launch {
+                    launchingExternal = true
+                    try {
+                        val opened = runInterruptible(Dispatchers.IO) {
+                            SystemScreenLauncher.openScreenshotGestureSettings(context)
+                        }
+                        if (!opened) showToast(R.string.screenshot_gesture_open_failed)
+                    } finally {
+                        launchingExternal = false
+                    }
+                }
+            }
         }
     }
     val scroll = TopAppBarDefaults.pinnedScrollBehavior()

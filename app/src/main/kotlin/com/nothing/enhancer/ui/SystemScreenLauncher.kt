@@ -19,6 +19,8 @@ internal object SystemScreenLauncher {
         "am start --user current -n ${MainHook.PKG_UNIVERSAL_SEARCH}/${SystemFrameworkHooks.SEARCH_ENGINE_SETTINGS_ACTIVITY}"
     const val GLYPH_PROGRESS_ROOT_COMMAND =
         "am start --user current -a ${SystemFrameworkHooks.GLYPH_PROGRESS_SETTINGS_ACTION}"
+    const val SCREENSHOT_GESTURE_ROOT_COMMAND =
+        "am start --user current -a ${SystemFrameworkHooks.SCREENSHOT_GESTURE_SETTINGS_ACTION}"
 
     fun glyphToyAodIntent(): Intent = Intent().setComponent(
         ComponentName(GLYPH_TOY_AOD_PACKAGE, GLYPH_TOY_AOD_ACTIVITY),
@@ -32,6 +34,10 @@ internal object SystemScreenLauncher {
     fun openGlyphProgressSettings(context: Context): Boolean =
         openViaSystemFramework(context, SystemFrameworkHooks.ACTION_OPEN_GLYPH_PROGRESS_SETTINGS) ||
             openViaRoot(GLYPH_PROGRESS_ROOT_COMMAND)
+
+    fun openScreenshotGestureSettings(context: Context): Boolean =
+        openViaSystemFramework(context, SystemFrameworkHooks.ACTION_OPEN_SCREENSHOT_GESTURE_SETTINGS) ||
+            openViaRoot(SCREENSHOT_GESTURE_ROOT_COMMAND)
 
     fun openSearchEngineSettings(context: Context): Boolean =
         openViaSystemFramework(context, SystemFrameworkHooks.ACTION_OPEN_SEARCH_ENGINE_SETTINGS) ||
