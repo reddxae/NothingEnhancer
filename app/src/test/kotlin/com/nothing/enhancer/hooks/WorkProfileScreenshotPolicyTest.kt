@@ -2,7 +2,9 @@ package com.nothing.enhancer.hooks
 
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class WorkProfileScreenshotPolicyTest {
@@ -38,5 +40,41 @@ class WorkProfileScreenshotPolicyTest {
         WorkProfileScreenshotHooks.remapTaskUsers(privateTask, resolve)
         assertEquals(15, privateTask.userId)
         assertArrayEquals(intArrayOf(15), privateTask.childTaskUserIds)
+    }
+
+    @Test fun workFlashDisableReasonAndEffectiveStateFollowGlobalAndPersonalSavingPriority() {
+        assertNull(WorkProfileScreenshotPolicy.workFlashDisableReason(disableFlash = false, saveWorkToPrimary = false))
+        assertEquals(
+            WorkFlashDisableReason.PERSONAL_SAVING_ENABLED,
+            WorkProfileScreenshotPolicy.workFlashDisableReason(disableFlash = false, saveWorkToPrimary = true),
+        )
+        assertEquals(
+            WorkFlashDisableReason.GLOBAL_DISABLED,
+            WorkProfileScreenshotPolicy.workFlashDisableReason(disableFlash = true, saveWorkToPrimary = false),
+        )
+        assertEquals(
+            WorkFlashDisableReason.GLOBAL_DISABLED,
+            WorkProfileScreenshotPolicy.workFlashDisableReason(disableFlash = true, saveWorkToPrimary = true),
+        )
+
+        assertTrue(WorkProfileScreenshotPolicy.isWorkFlashEnabled(disableFlash = false, saveWorkToPrimary = false, workFlash = true))
+        assertFalse(WorkProfileScreenshotPolicy.isWorkFlashEnabled(disableFlash = false, saveWorkToPrimary = false, workFlash = false))
+        assertFalse(WorkProfileScreenshotPolicy.isWorkFlashEnabled(disableFlash = false, saveWorkToPrimary = true, workFlash = true))
+        assertFalse(WorkProfileScreenshotPolicy.isWorkFlashEnabled(disableFlash = true, saveWorkToPrimary = false, workFlash = true))
+        assertFalse(WorkProfileScreenshotPolicy.isWorkFlashEnabled(disableFlash = true, saveWorkToPrimary = true, workFlash = true))
+    }
+
+    @Test fun suppressFullscreenFlashSkipsOnlyNativeWorkProfileIsolatedCapture() {
+        assertFalse(WorkProfileScreenshotPolicy.shouldSuppressFullscreenFlash(false, false, false))
+        assertFalse(WorkProfileScreenshotPolicy.shouldSuppressFullscreenFlash(false, true, true))
+        assertTrue(WorkProfileScreenshotPolicy.shouldSuppressFullscreenFlash(true, false, false))
+        assertFalse(WorkProfileScreenshotPolicy.shouldSuppressFullscreenFlash(true, false, true))
+        assertTrue(WorkProfileScreenshotPolicy.shouldSuppressFullscreenFlash(true, true, true))
+        assertTrue(WorkProfileScreenshotPolicy.shouldSuppressFullscreenFlash(true, true, false))
+
+        assertEquals(15, WorkProfileScreenshotPolicy.resolveFlashlessOwnerUserId(visiblePrivateUserId = 15, defaultOwnerUserId = 0))
+        assertEquals(0, WorkProfileScreenshotPolicy.resolveFlashlessOwnerUserId(visiblePrivateUserId = null, defaultOwnerUserId = 0))
+        assertEquals(11, WorkProfileScreenshotPolicy.resolveFlashlessOwnerUserId(visiblePrivateUserId = null, defaultOwnerUserId = 11))
+        assertEquals(0, WorkProfileScreenshotPolicy.resolveFlashlessOwnerUserId(visiblePrivateUserId = 0, defaultOwnerUserId = -1))
     }
 }

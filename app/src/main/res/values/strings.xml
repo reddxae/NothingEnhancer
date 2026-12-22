@@ -131,6 +131,10 @@
     <string name="pref_overlay_hide_a11y_dismiss_desc">Hide the close button and keep the default auto-dismiss timeout on screenshot and clipboard overlays</string>
     <string name="pref_screenshot_save_work_to_primary">Save work profile screenshots to personal</string>
     <string name="pref_screenshot_save_work_to_primary_desc">Save screenshots taken in work profile apps to the personal Screenshots folder</string>
+    <string name="pref_screenshot_disable_flash">Disable screenshot flash</string>
+    <string name="pref_screenshot_work_flash">Enable screenshot flash for work profile</string>
+    <string name="pref_screenshot_work_flash_disabled_personal">Personal profile saving mode is enabled</string>
+    <string name="pref_screenshot_work_flash_disabled_global">Screenshot flash is disabled globally</string>
     <string name="pref_media_legacy_glow">Pre-Android 16 player glow</string>
     <string name="pref_media_hide_explicit">Hide explicit icon</string>
     <string name="pref_media_center_text">Center title and artist beside Play button</string>

@@ -103,6 +103,8 @@ internal val settingsSections = listOf(
         Setting(SettingKeys.CLIPBOARD_FIX_SENSITIVE_PREVIEW, R.string.pref_clipboard_fix_sensitive_preview, R.string.pref_clipboard_fix_sensitive_preview_desc),
         Setting(SettingKeys.OVERLAY_HIDE_A11Y_DISMISS, R.string.pref_overlay_hide_a11y_dismiss, R.string.pref_overlay_hide_a11y_dismiss_desc),
         Setting(SettingKeys.SCREENSHOT_SAVE_WORK_TO_PRIMARY, R.string.pref_screenshot_save_work_to_primary, R.string.pref_screenshot_save_work_to_primary_desc),
+        Setting(SettingKeys.SCREENSHOT_DISABLE_FLASH, R.string.pref_screenshot_disable_flash),
+        Setting(SettingKeys.SCREENSHOT_WORK_FLASH, R.string.pref_screenshot_work_flash),
     )),
     SettingsSection(R.string.cat_media, listOf(
         Setting(SettingKeys.MEDIA_LEGACY_GLOW, R.string.pref_media_legacy_glow, restartTarget = RestartTarget.SYSTEM_UI),

@@ -38,6 +38,8 @@ import com.nothing.enhancer.hooks.SettingKeys
 import com.nothing.enhancer.hooks.CallVibrationStrength
 import com.nothing.enhancer.hooks.VolumeMediaAction
 import com.nothing.enhancer.hooks.VolumeMediaControlPolicy
+import com.nothing.enhancer.hooks.WorkFlashDisableReason
+import com.nothing.enhancer.hooks.WorkProfileScreenshotPolicy
 import java.util.Calendar
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
@@ -119,8 +121,21 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
                         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp).semantics { heading() })
                 }
                 items(section.settings, key = { it.key }) { setting ->
-                    val enabled = setting.dependency == null || values[setting.dependency] == true
-                    val checked = values[setting.key] == true
+                    val disableFlash = values[SettingKeys.SCREENSHOT_DISABLE_FLASH] == true
+                    val saveWorkToPrimary = values[SettingKeys.SCREENSHOT_SAVE_WORK_TO_PRIMARY] == true
+                    val workFlashDisableReason = if (setting.key == SettingKeys.SCREENSHOT_WORK_FLASH) {
+                        WorkProfileScreenshotPolicy.workFlashDisableReason(disableFlash, saveWorkToPrimary)
+                    } else {
+                        null
+                    }
+                    val enabled = when (setting.key) {
+                        SettingKeys.SCREENSHOT_WORK_FLASH -> workFlashDisableReason == null
+                        else -> setting.dependency == null || values[setting.dependency] == true
+                    }
+                    val checked = when (setting.key) {
+                        SettingKeys.SCREENSHOT_WORK_FLASH -> !disableFlash && values[setting.key] == true
+                        else -> values[setting.key] == true
+                    }
                     val onToggle: (Boolean) -> Unit = { isChecked ->
                         if (setting.key == SettingKeys.GLYPH_TOY_AOD_SCHEDULE && isChecked) {
                             val systemOn = runCatching {
@@ -136,7 +151,12 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
                                 showToast(R.string.glyph_toy_aod_auto_enabled)
                             }
                         }
-                        preferences.edit().putBoolean(setting.key, isChecked).apply()
+                        preferences.edit().apply {
+                            putBoolean(setting.key, isChecked)
+                            if (setting.key == SettingKeys.SCREENSHOT_DISABLE_FLASH && isChecked) {
+                                putBoolean(SettingKeys.SCREENSHOT_WORK_FLASH, false)
+                            }
+                        }.apply()
                         setting.restartTarget?.let { target -> showToast(target.messageRes) }
                     }
                     val summary = when {
@@ -146,6 +166,13 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
                             } else {
                                 null
                             }
+                        setting.key == SettingKeys.SCREENSHOT_WORK_FLASH -> when (workFlashDisableReason) {
+                            WorkFlashDisableReason.GLOBAL_DISABLED ->
+                                stringResource(R.string.pref_screenshot_work_flash_disabled_global)
+                            WorkFlashDisableReason.PERSONAL_SAVING_ENABLED ->
+                                stringResource(R.string.pref_screenshot_work_flash_disabled_personal)
+                            null -> null
+                        }
                         setting.kind == SettingKind.ESSENTIAL_ACTION -> essentialActionSummary(values[setting.key] as? String)
                         setting.kind == SettingKind.VIBRATION_STRENGTH -> stringResource(when (CallVibrationStrength.normalize(values[setting.key] as? String)) {
                             CallVibrationStrength.SYSTEM_DEFAULT -> R.string.vibration_strength_system_default

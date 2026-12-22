@@ -52,6 +52,8 @@ internal object SettingKeys {
     const val CLIPBOARD_FIX_SENSITIVE_PREVIEW = "pref_clipboard_fix_sensitive_preview"
     const val OVERLAY_HIDE_A11Y_DISMISS = "pref_overlay_hide_a11y_dismiss"
     const val SCREENSHOT_SAVE_WORK_TO_PRIMARY = "pref_screenshot_save_work_to_primary"
+    const val SCREENSHOT_DISABLE_FLASH = "pref_screenshot_disable_flash"
+    const val SCREENSHOT_WORK_FLASH = "pref_screenshot_work_flash"
 
     const val MEDIA_LEGACY_GLOW = "pref_media_legacy_glow"
     const val MEDIA_HIDE_EXPLICIT = "pref_media_hide_explicit"
@@ -75,6 +77,7 @@ internal object SettingKeys {
         LAUNCHER_HIDE_SHORTCUT_BADGES, LAUNCHER_HIDE_WORK_BADGES,
         LAUNCHER_RECENTS_HAPTIC, LAUNCHER_ALL_APPS_HAPTIC, LAUNCHER_DOCK_SEARCH_HAPTIC,
         CLIPBOARD_FIX_SENSITIVE_PREVIEW, OVERLAY_HIDE_A11Y_DISMISS, SCREENSHOT_SAVE_WORK_TO_PRIMARY,
+        SCREENSHOT_DISABLE_FLASH, SCREENSHOT_WORK_FLASH,
         MEDIA_LEGACY_GLOW, MEDIA_HIDE_EXPLICIT, MEDIA_CENTER_TEXT, MEDIA_NO_WAVE,
         VOLUME_MEDIA_CONTROL, VOLUME_MEDIA_UP, VOLUME_MEDIA_DOWN,
     )
