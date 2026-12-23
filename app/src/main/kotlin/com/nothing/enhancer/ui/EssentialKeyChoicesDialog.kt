@@ -13,6 +13,15 @@ import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
 import android.util.LruCache
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -20,9 +29,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -34,14 +45,18 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.nothing.enhancer.R
 import com.nothing.enhancer.hooks.EssentialAction
 import com.nothing.enhancer.hooks.EssentialBinding
@@ -142,6 +157,11 @@ private fun resolveLaunchBinding(context: Context, binding: EssentialBinding): R
     var appPicker by remember(setting.key) { mutableStateOf(false) }
     val selected = remember(current) { EssentialBinding.parse(current) }
     val context = LocalContext.current
+    val apps by produceState<List<EssentialAppChoice>?>(null, context) {
+        value = withContext(Dispatchers.IO) { loadLaunchableApps(context) }
+    }
+    val iconCache = remember { LruCache<String, ImageBitmap>(160) }
+    val actionListState = remember(setting.key) { LazyListState() }
     val resolvedLaunch by produceState<ResolvedLaunchApp>(ResolvedLaunchApp.Loading, selected, context) {
         value = if (selected.action == EssentialAction.LAUNCH) {
             withContext(Dispatchers.IO) { resolveLaunchBinding(context, selected) }
@@ -158,71 +178,96 @@ private fun resolveLaunchBinding(context: Context, binding: EssentialBinding): R
         onDismiss()
     }
 
-    if (appPicker) {
-        EssentialAppChoicesDialog(
-            selected = selected,
-            titleFont = titleFont,
-            onChoose = { pkg, userId -> save(EssentialBinding.launch(pkg, userId)) },
-            onBack = { appPicker = false },
-            onDismiss = onDismiss,
-        )
-        return
-    }
-
-    val listState = rememberLazyListState()
-    EssentialStyledDialog(
-        title = stringResource(setting.title),
-        subtitle = stringResource(R.string.essential_action_choose),
-        titleFont = titleFont,
-        onDismissRequest = onDismiss,
-        listState = listState,
-        footer = {
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
-        },
-        listContent = {
-            items(EssentialAction.entries, key = { it.value }) { action ->
-                val isSelected = selected.action == action
-                val subtitle = if (action == EssentialAction.LAUNCH) launchSubtitle else null
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .selectable(
-                            selected = isSelected,
-                            role = Role.RadioButton,
-                            onClick = { if (action == EssentialAction.LAUNCH) appPicker = true else save(action.value) },
+    PredictiveBackDialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = MaterialTheme.shapes.extraLarge,
+            tonalElevation = 6.dp,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 460.dp)
+                .heightIn(max = 620.dp),
+        ) {
+            AnimatedContent(
+                targetState = appPicker,
+                transitionSpec = {
+                    val direction = if (targetState) 1 else -1
+                    (fadeIn(tween(210, delayMillis = 50, easing = FastOutSlowInEasing)) +
+                        slideInHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 8 * direction })
+                        .togetherWith(
+                            fadeOut(tween(110, easing = FastOutLinearInEasing)) +
+                                slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { -it / 8 * direction },
                         )
-                        .padding(start = 16.dp, end = 24.dp, top = 10.dp, bottom = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    RadioButton(selected = isSelected, onClick = null)
-                    Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-                        Text(
-                            text = stringResource(action.title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (subtitle != null) {
-                            Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
+                },
+                label = "essentialDialogStep",
+            ) { pickingApp ->
+                if (pickingApp) {
+                    EssentialAppChoicesContent(
+                        apps = apps,
+                        iconCache = iconCache,
+                        selected = selected,
+                        titleFont = titleFont,
+                        onChoose = { pkg, userId -> save(EssentialBinding.launch(pkg, userId)) },
+                        onBack = { appPicker = false },
+                        onDismiss = onDismiss,
+                    )
+                } else {
+                    DialogListCard(
+                        title = stringResource(setting.title),
+                        subtitle = stringResource(R.string.essential_action_choose),
+                        titleFont = titleFont,
+                        listState = actionListState,
+                        footer = {
+                            Spacer(Modifier.weight(1f))
+                            TextButton(onClick = onDismiss) {
+                                Text(stringResource(android.R.string.cancel))
+                            }
+                        },
+                        listContent = {
+                            items(EssentialAction.entries, key = { it.value }, contentType = { it.value }) { action ->
+                                val isSelected = selected.action == action
+                                val subtitle = if (action == EssentialAction.LAUNCH) launchSubtitle else null
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .selectable(
+                                            selected = isSelected,
+                                            role = Role.RadioButton,
+                                            onClick = { if (action == EssentialAction.LAUNCH) appPicker = true else save(action.value) },
+                                        )
+                                        .padding(start = 16.dp, end = 24.dp, top = 10.dp, bottom = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    RadioButton(selected = isSelected, onClick = null)
+                                    Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
+                                        Text(
+                                            text = stringResource(action.title),
+                                            style = MaterialTheme.typography.bodyLarge,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (subtitle != null) {
+                                            Text(
+                                                text = subtitle,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                    )
                 }
             }
-        },
-    )
+        }
+    }
 }
 
-private data class EssentialAppChoice(
+internal data class EssentialAppChoice(
     val packageName: String,
     val userId: Int?,
     val label: String,
@@ -230,6 +275,51 @@ private data class EssentialAppChoice(
     val activityInfo: LauncherActivityInfo? = null,
 ) {
     val itemKey: String get() = "$packageName@${userId ?: 0}"
+}
+
+internal fun sortAppChoices(apps: List<EssentialAppChoice>): List<EssentialAppChoice> =
+    apps.sortedWith(
+        compareBy<EssentialAppChoice>({ it.userId != null }, { it.userId ?: 0 }, { it.label.lowercase() }, { it.packageName }),
+    )
+
+internal fun filterAppChoices(choices: List<EssentialAppChoice>?, query: String): List<EssentialAppChoice>? {
+    if (choices == null) return null
+    val trimmed = query.trim()
+    if (trimmed.isEmpty()) return choices
+    return choices.filter {
+        it.label.contains(trimmed, ignoreCase = true) ||
+            it.packageName.contains(trimmed, ignoreCase = true)
+    }
+}
+
+internal fun groupAppChoices(
+    choices: List<EssentialAppChoice>?,
+): List<Pair<Pair<Int?, String?>?, List<EssentialAppChoice>>> {
+    if (choices.isNullOrEmpty()) return emptyList()
+    if (choices.none { it.userId != null }) return listOf(null to choices)
+    return choices.groupBy { it.userId }.entries.map { (userId, group) ->
+        (userId to group.firstNotNullOfOrNull { it.profileLabel }) to group
+    }
+}
+
+internal fun initialAppScrollIndex(
+    groupedChoices: List<Pair<Pair<Int?, String?>?, List<EssentialAppChoice>>>,
+    selected: EssentialBinding,
+): Int {
+    if (groupedChoices.isEmpty() || selected.action != EssentialAction.LAUNCH) return 0
+    var itemIndex = 0
+    for ((header, group) in groupedChoices) {
+        if (header != null) itemIndex++
+        val localIndex = group.indexOfFirst {
+            it.packageName == selected.packageName && it.userId == selected.userId
+        }
+        if (localIndex >= 0) {
+            val target = itemIndex + localIndex
+            return if (target > 1) target - 1 else 0
+        }
+        itemIndex += group.size
+    }
+    return 0
 }
 
 @Suppress("DEPRECATION")
@@ -255,7 +345,7 @@ private fun loadLaunchableApps(context: Context): List<EssentialAppChoice> {
             }
         }
         if (result.isNotEmpty()) {
-            return result.sortedWith(compareBy<EssentialAppChoice>({ it.label.lowercase() }, { it.userId ?: 0 }, { it.packageName }))
+            return sortAppChoices(result)
         }
     }
     return context.packageManager.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
@@ -272,7 +362,7 @@ private fun loadLaunchableApps(context: Context): List<EssentialAppChoice> {
         .sortedBy { it.label.lowercase() }
 }
 
-private fun drawableToImageBitmap(drawable: Drawable, sizePx: Int): ImageBitmap? {
+internal fun drawableToImageBitmap(drawable: Drawable, sizePx: Int): ImageBitmap? {
     if (sizePx <= 0) return null
     val bitmap = Bitmap.createBitmap(sizePx, sizePx, Bitmap.Config.ARGB_8888)
     val canvas = AndroidCanvas(bitmap)
@@ -301,33 +391,24 @@ private fun drawableToImageBitmap(drawable: Drawable, sizePx: Int): ImageBitmap?
     return bitmap.asImageBitmap()
 }
 
-private fun loadAppIcon(
-    context: Context,
-    app: EssentialAppChoice,
-    densityDpi: Int,
-    sizePx: Int,
-): ImageBitmap? = runCatching {
-    val drawable = app.activityInfo?.getBadgedIcon(densityDpi)
-        ?: context.packageManager.getApplicationIcon(app.packageName)
-    drawableToImageBitmap(drawable, sizePx)
-}.getOrNull()
-
 @Composable
-private fun EssentialAppIcon(
-    app: EssentialAppChoice,
+internal fun DialogAppIcon(
+    cacheKey: String,
     iconCache: LruCache<String, ImageBitmap>,
-    iconSizePx: Int,
-    densityDpi: Int,
+    alpha: Float = 1f,
+    loadDrawable: (Context, Int) -> Drawable?,
 ) {
     val context = LocalContext.current
-    val cached = remember(app.itemKey) { iconCache.get(app.itemKey) }
-    val icon by produceState(initialValue = cached, app.itemKey, iconSizePx, densityDpi) {
+    val iconSizePx = with(LocalDensity.current) { 36.dp.roundToPx() }
+    val densityDpi = context.resources.displayMetrics.densityDpi
+    val cached = remember(cacheKey) { iconCache.get(cacheKey) }
+    val icon by produceState(initialValue = cached, cacheKey, iconSizePx, densityDpi) {
         if (value != null) return@produceState
         val loaded = withContext(Dispatchers.IO) {
-            loadAppIcon(context, app, densityDpi, iconSizePx)
+            runCatching { loadDrawable(context, densityDpi)?.let { drawableToImageBitmap(it, iconSizePx) } }.getOrNull()
         }
         if (loaded != null) {
-            iconCache.put(app.itemKey, loaded)
+            iconCache.put(cacheKey, loaded)
             value = loaded
         }
     }
@@ -336,6 +417,7 @@ private fun EssentialAppIcon(
         Image(
             bitmap = bitmap,
             contentDescription = null,
+            alpha = alpha,
             modifier = Modifier.size(36.dp),
         )
     } else {
@@ -343,56 +425,103 @@ private fun EssentialAppIcon(
             modifier = Modifier
                 .size(36.dp)
                 .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = alpha)),
         )
     }
 }
 
 @Composable
-private fun EssentialAppChoicesDialog(
+private fun EssentialAppChoicesContent(
+    apps: List<EssentialAppChoice>?,
+    iconCache: LruCache<String, ImageBitmap>,
     selected: EssentialBinding,
     titleFont: FontFamily,
     onChoose: (packageName: String, userId: Int?) -> Unit,
     onBack: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val apps by produceState<List<EssentialAppChoice>?>(null, context) {
-        value = withContext(Dispatchers.IO) { loadLaunchableApps(context) }
-    }
-    val listState = rememberLazyListState()
-    val iconCache = remember { LruCache<String, ImageBitmap>(160) }
-    val iconSizePx = with(LocalDensity.current) { 36.dp.roundToPx() }
-    val densityDpi = context.resources.displayMetrics.densityDpi
-
-    LaunchedEffect(apps) {
-        val choices = apps ?: return@LaunchedEffect
-        if (selected.action != EssentialAction.LAUNCH) return@LaunchedEffect
-        val index = choices.indexOfFirst {
-            it.packageName == selected.packageName && it.userId == selected.userId
-        }
-        if (index > 1) listState.scrollToItem(index - 1)
-    }
-
     val choices = apps
-    val subtitle = choices?.takeIf { it.isNotEmpty() }?.let {
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
+    val query = remember { TextFieldState() }
+    val trimmedQuery by remember { derivedStateOf { query.text.toString().trim() } }
+    val filteredChoices = remember(choices, trimmedQuery) { filterAppChoices(choices, trimmedQuery) }
+    val groupedChoices = remember(filteredChoices) { groupAppChoices(filteredChoices) }
+    val initialIndex = remember(choices, selected) { initialAppScrollIndex(groupAppChoices(choices), selected) }
+    val listState = remember { LazyListState(firstVisibleItemIndex = initialIndex, firstVisibleItemScrollOffset = 0) }
+
+    LaunchedEffect(choices, initialIndex) {
+        if (!choices.isNullOrEmpty() && trimmedQuery.isEmpty() && initialIndex > 0) {
+            listState.scrollToItem(initialIndex, 0)
+        }
+    }
+
+    LaunchedEffect(trimmedQuery) {
+        if (trimmedQuery.isNotEmpty()) {
+            listState.scrollToItem(0, 0)
+        }
+    }
+
+    val subtitle = filteredChoices?.takeIf { !choices.isNullOrEmpty() }?.let {
         pluralStringResource(R.plurals.essential_app_count, it.size, it.size)
     }
 
-    EssentialStyledDialog(
+    DialogListCard(
         title = stringResource(R.string.essential_action_launch),
         subtitle = subtitle,
         titleFont = titleFont,
-        onDismissRequest = onBack,
         listState = listState,
+        onNavigateBack = {
+            focusManager.clearFocus(force = true)
+            keyboard?.hide()
+            onBack()
+        },
         showDividers = !choices.isNullOrEmpty(),
+        fillList = !choices.isNullOrEmpty(),
+        headerContent = if (!choices.isNullOrEmpty()) {
+            {
+                OutlinedTextField(
+                    state = query,
+                    label = { Text(stringResource(R.string.essential_search_apps)) },
+                    leadingIcon = {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_search),
+                            contentDescription = null,
+                        )
+                    },
+                    trailingIcon = if (query.text.isNotEmpty()) {
+                        {
+                            IconButton(onClick = { query.edit { replace(0, length, "") } }) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_close),
+                                    contentDescription = stringResource(R.string.essential_search_clear),
+                                )
+                            }
+                        }
+                    } else {
+                        null
+                    },
+                    lineLimits = TextFieldLineLimits.SingleLine,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    onKeyboardAction = {
+                        focusManager.clearFocus(force = true)
+                        keyboard?.hide()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 24.dp, end = 24.dp, bottom = 12.dp),
+                )
+            }
+        } else {
+            null
+        },
         emptyContent = when {
             choices == null -> {
                 {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(160.dp),
+                            .height(360.dp),
                         contentAlignment = Alignment.Center,
                     ) {
                         CircularProgressIndicator(strokeWidth = 3.dp)
@@ -412,64 +541,77 @@ private fun EssentialAppChoicesDialog(
             else -> null
         },
         footer = {
-            TextButton(onClick = onBack) {
-                Text(stringResource(R.string.essential_back))
-            }
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onDismiss) {
                 Text(stringResource(android.R.string.cancel))
             }
         },
         listContent = {
-            if (!choices.isNullOrEmpty()) {
-                items(choices, key = { it.itemKey }) { app ->
+            if (groupedChoices.isEmpty()) {
+                item(key = "empty", contentType = "empty") {
+                    Text(
+                        text = stringResource(R.string.essential_no_matching_apps),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .animateItem(fadeInSpec = tween(180), fadeOutSpec = tween(180))
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 16.dp),
+                    )
+                }
+            }
+            groupedChoices.forEach { (header, group) ->
+                if (header != null) {
+                    val (userId, profileLabel) = header
+                    item(key = "profile_${userId ?: 0}", contentType = "section") {
+                        DialogSectionHeader(
+                            title = profileLabel ?: stringResource(R.string.essential_profile_personal),
+                            modifier = Modifier.animateItem(fadeInSpec = tween(180), fadeOutSpec = tween(180)),
+                        )
+                    }
+                }
+                items(
+                    group,
+                    key = { it.itemKey },
+                    contentType = { "app" },
+                ) { app ->
                     val isSelected = selected.action == EssentialAction.LAUNCH &&
                         selected.packageName == app.packageName &&
                         selected.userId == app.userId
                     Row(
                         modifier = Modifier
+                            .animateItem(fadeInSpec = tween(180), fadeOutSpec = tween(180))
                             .fillMaxWidth()
                             .selectable(
                                 selected = isSelected,
                                 role = Role.RadioButton,
-                                onClick = { onChoose(app.packageName, app.userId) },
+                                onClick = {
+                                    focusManager.clearFocus(force = true)
+                                    keyboard?.hide()
+                                    onChoose(app.packageName, app.userId)
+                                },
                             )
                             .padding(start = 16.dp, end = 24.dp, top = 10.dp, bottom = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         RadioButton(selected = isSelected, onClick = null)
                         Spacer(Modifier.width(12.dp))
-                        EssentialAppIcon(
-                            app = app,
+                        DialogAppIcon(
+                            cacheKey = app.itemKey,
                             iconCache = iconCache,
-                            iconSizePx = iconSizePx,
-                            densityDpi = densityDpi,
+                            loadDrawable = { ctx, dpi ->
+                                app.activityInfo?.getBadgedIcon(dpi)
+                                    ?: ctx.packageManager.getApplicationIcon(app.packageName)
+                            },
                         )
                         Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = app.label,
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false),
-                                )
-                                if (app.profileLabel != null) {
-                                    Spacer(Modifier.width(8.dp))
-                                    Surface(
-                                        color = MaterialTheme.colorScheme.secondaryContainer,
-                                        shape = MaterialTheme.shapes.small,
-                                    ) {
-                                        Text(
-                                            text = app.profileLabel,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        )
-                                    }
-                                }
-                            }
+                            Text(
+                                text = app.label,
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
                             Text(
                                 text = app.packageName,
                                 style = MaterialTheme.typography.bodySmall,
@@ -486,122 +628,152 @@ private fun EssentialAppChoicesDialog(
 }
 
 @Composable
-private fun EssentialStyledDialog(
+internal fun DialogSectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    hint: String? = null,
+    animateHint: Boolean = false,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp)
+            .semantics { heading() },
+    ) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        if (animateHint) {
+            val shownHint = rememberOptionValue(hint != null, hint.orEmpty())
+            AnimatedOptionContent(visible = hint != null) {
+                Text(
+                    text = shownHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+internal fun DialogListCard(
     title: String,
     subtitle: String?,
     titleFont: FontFamily,
-    onDismissRequest: () -> Unit,
     listState: LazyListState,
+    onNavigateBack: (() -> Unit)? = null,
     showDividers: Boolean = true,
+    fillList: Boolean = false,
+    headerContent: (@Composable () -> Unit)? = null,
     emptyContent: (@Composable () -> Unit)? = null,
     footer: @Composable RowScope.() -> Unit,
     listContent: LazyListScope.() -> Unit,
 ) {
-    val canScrollUp by remember { derivedStateOf { listState.canScrollBackward } }
-    val canScrollDown by remember { derivedStateOf { listState.canScrollForward } }
+    val canScrollUp by remember(listState) { derivedStateOf { listState.canScrollBackward } }
+    val canScrollDown by remember(listState) { derivedStateOf { listState.canScrollForward } }
     val isScrollable = canScrollUp || canScrollDown
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
     val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
     val thumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
 
-    Dialog(
-        onDismissRequest = onDismissRequest,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
-        Surface(
-            shape = MaterialTheme.shapes.extraLarge,
-            tonalElevation = 6.dp,
-            color = surfaceColor,
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .widthIn(max = 460.dp)
-                .heightIn(max = 620.dp),
+                .fillMaxWidth()
+                .padding(
+                    start = if (onNavigateBack != null) 12.dp else 24.dp,
+                    end = 24.dp,
+                    top = 20.dp,
+                    bottom = 12.dp,
+                ),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp),
-                ) {
-                    Text(
-                        text = title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontFamily = titleFont,
+            if (onNavigateBack != null) {
+                IconButton(onClick = onNavigateBack) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_arrow_back),
+                        contentDescription = stringResource(R.string.essential_back),
                     )
-                    if (subtitle != null) {
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
-                        )
-                    }
                 }
-
-                if (emptyContent != null) {
-                    emptyContent()
-                } else {
-                    if (showDividers) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false),
-                    ) {
-                        LazyColumn(
-                            state = listState,
-                            contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .verticalScrollbar(
-                                    state = listState,
-                                    visible = isScrollable,
-                                    trackColor = trackColor,
-                                    thumbColor = thumbColor,
-                                ),
-                            content = listContent,
-                        )
-                        if (canScrollUp) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .fillMaxWidth()
-                                    .height(20.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(surfaceColor, Color.Transparent),
-                                        ),
-                                    ),
-                            )
-                        }
-                        if (canScrollDown) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .height(28.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(Color.Transparent, surfaceColor),
-                                        ),
-                                    ),
-                            )
-                        }
-                    }
-                    if (showDividers) {
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    }
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    content = footer,
+                Spacer(Modifier.width(4.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontFamily = titleFont,
                 )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
+                }
             }
         }
+
+        headerContent?.invoke()
+
+        if (emptyContent != null) {
+            emptyContent()
+        } else {
+            if (showDividers) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f, fill = fillList),
+            ) {
+                LazyColumn(
+                    state = listState,
+                    contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .verticalScrollbar(
+                            state = listState,
+                            visible = isScrollable,
+                            trackColor = trackColor,
+                            thumbColor = thumbColor,
+                        ),
+                    content = listContent,
+                )
+                if (canScrollUp) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .height(20.dp)
+                            .background(Brush.verticalGradient(listOf(surfaceColor, Color.Transparent))),
+                    )
+                }
+                if (canScrollDown) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .height(28.dp)
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, surfaceColor))),
+                    )
+                }
+            }
+            if (showDividers) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            }
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            content = footer,
+        )
     }
 }

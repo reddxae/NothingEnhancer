@@ -27,8 +27,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.nothing.enhancer.R
 import com.nothing.enhancer.hooks.EssentialKeyPolicy
 import com.nothing.enhancer.hooks.GlyphToyScheduleHooks
@@ -146,7 +144,11 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp).semantics { heading() })
                 }
-                items(section.settings, key = { it.key }) { setting ->
+                items(
+                    section.settings,
+                    key = { it.key },
+                    contentType = { if (it.kind == SettingKind.SWITCH) it.key else it.kind },
+                ) { setting ->
                     val disableFlash = values[SettingKeys.SCREENSHOT_DISABLE_FLASH] == true
                     val saveWorkToPrimary = values[SettingKeys.SCREENSHOT_SAVE_WORK_TO_PRIMARY] == true
                     val workFlashDisableReason = if (setting.key == SettingKeys.SCREENSHOT_WORK_FLASH) {
@@ -221,6 +223,10 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
                         setting.kind == SettingKind.SEARCH -> searchEntriesSummary(values)
                         else -> setting.summary?.let { stringResource(it) }
                     }
+                    val titleColor = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f)
+                    val summaryColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else .38f)
+                    val animateSummary = setting.key == SettingKeys.ESSENTIAL_KEY_HAPTIC ||
+                        setting.key == SettingKeys.SCREENSHOT_WORK_FLASH
                     val splitAction = setting.action?.takeIf { setting.kind == SettingKind.SWITCH }
                     if (splitAction != null) {
                         Row(
@@ -233,11 +239,15 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
                                     .clickable(enabled = enabled) { runAction(splitAction) }
                                     .padding(start = 24.dp, top = 16.dp, bottom = 16.dp, end = 16.dp),
                             ) {
-                                Text(stringResource(setting.title), style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f))
-                                if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else .38f),
-                                    modifier = Modifier.padding(top = 4.dp))
+                                Text(stringResource(setting.title), style = MaterialTheme.typography.bodyLarge, color = titleColor)
+                                if (summary != null) {
+                                    Text(
+                                        summary,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = summaryColor,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    )
+                                }
                             }
                             VerticalDivider(
                                 modifier = Modifier.height(28.dp),
@@ -263,11 +273,25 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
                         Row(Modifier.fillMaxWidth().then(rowModifier).padding(horizontal = 24.dp, vertical = 16.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
-                                Text(stringResource(setting.title), style = MaterialTheme.typography.bodyLarge,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = if (enabled) 1f else .38f))
-                                if (summary != null) Text(summary, style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = if (enabled) 1f else .38f),
-                                    modifier = Modifier.padding(top = 4.dp))
+                                Text(stringResource(setting.title), style = MaterialTheme.typography.bodyLarge, color = titleColor)
+                                if (animateSummary) {
+                                    val shownSummary = rememberOptionValue(summary != null, summary.orEmpty())
+                                    AnimatedOptionContent(visible = summary != null) {
+                                        Text(
+                                            shownSummary,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = summaryColor,
+                                            modifier = Modifier.padding(top = 4.dp),
+                                        )
+                                    }
+                                } else if (summary != null) {
+                                    Text(
+                                        summary,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = summaryColor,
+                                        modifier = Modifier.padding(top = 4.dp),
+                                    )
+                                }
                             }
                             if (setting.kind == SettingKind.SWITCH)
                                 Switch(checked, onCheckedChange = null, enabled = enabled, modifier = Modifier.padding(start = 16.dp))
@@ -280,47 +304,80 @@ internal fun SettingsScreen(preferences: SharedPreferences) {
     dialog?.let { setting ->
         if (setting.kind == SettingKind.WEEKDAY_SIZE || setting.kind == SettingKind.SCREEN_RECORD ||
             setting.kind == SettingKind.VIBRATION_STRENGTH || setting.kind == SettingKind.VOLUME_MEDIA_ACTION) {
-            AlertDialog(onDismissRequest = { dialog = null }, title = { Text(stringResource(setting.title)) },
-                text = {
-                    Column {
-                          val recording = setting.kind == SettingKind.SCREEN_RECORD
-                          val vibration = setting.kind == SettingKind.VIBRATION_STRENGTH
-                          val volumeMedia = setting.kind == SettingKind.VOLUME_MEDIA_ACTION
-                          val current = when {
-                              vibration -> CallVibrationStrength.normalize(values[setting.key] as? String).value
-                              recording -> ScreenRecordPreference.normalize(values[setting.key] as? String)
-                              volumeMedia -> VolumeMediaControlPolicy.actionForSetting(setting.key, values[setting.key] as? String).value
-                              else -> values[setting.key] as? String ?: "normal"
-                          }
-                          val choices = when {
-                              vibration -> listOf("system" to R.string.vibration_strength_system_default, "low" to R.string.vibration_strength_low,
-                                  "medium" to R.string.vibration_strength_medium, "high" to R.string.vibration_strength_high)
-                              recording -> listOf(ScreenRecordPreference.ONE_APP to R.string.screen_record_one_app,
-                                  ScreenRecordPreference.THIS_SCREEN to R.string.screen_record_this_screen,
-                                  ScreenRecordPreference.REMEMBER to R.string.screen_record_remember)
-                              volumeMedia -> listOf(
-                                  VolumeMediaAction.NEXT.value to R.string.volume_media_next,
-                                  VolumeMediaAction.PREVIOUS.value to R.string.volume_media_previous,
-                                  VolumeMediaAction.SKIP_PREVIOUS.value to R.string.volume_media_skip_previous,
-                              )
-                              else -> listOf("normal" to R.string.clock_dow_size_normal, "small" to R.string.clock_dow_size_small)
-                          }
-                         choices.forEach { (value, title) ->
-                            Row(Modifier.fillMaxWidth().selectable(current == value, role = Role.RadioButton, onClick = {
-                                preferences.edit().putString(setting.key, value).apply(); dialog = null
-                            }).padding(vertical = 8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                RadioButton(current == value, onClick = null)
-                                Text(stringResource(title), Modifier.padding(start = 16.dp))
-                            }
-                        }
-                    }
-                }, confirmButton = { TextButton(onClick = { dialog = null }) { Text(stringResource(android.R.string.cancel)) } })
+            SingleChoiceDialog(preferences, setting, values, titleFont, onDismiss = { dialog = null })
         } else if (setting.kind == SettingKind.ESSENTIAL_ACTION)
             EssentialKeyChoicesDialog(preferences, setting, values[setting.key] as? String, titleFont, onDismiss = { dialog = null })
         else if (setting.kind == SettingKind.TIME)
-            ScheduleTimePickerDialog(preferences, setting, storedMinuteOfDay(values, setting.key), onDismiss = { dialog = null })
+            ScheduleTimePickerDialog(preferences, setting, storedMinuteOfDay(values, setting.key), titleFont, onDismiss = { dialog = null })
         else SearchChoicesDialog(preferences, values, titleFont, onDismiss = { dialog = null })
     }
+}
+
+@Composable
+private fun SingleChoiceDialog(
+    preferences: SharedPreferences,
+    setting: Setting,
+    values: Map<String, *>,
+    titleFont: FontFamily,
+    onDismiss: () -> Unit,
+) {
+    val recording = setting.kind == SettingKind.SCREEN_RECORD
+    val vibration = setting.kind == SettingKind.VIBRATION_STRENGTH
+    val volumeMedia = setting.kind == SettingKind.VOLUME_MEDIA_ACTION
+    val current = when {
+        vibration -> CallVibrationStrength.normalize(values[setting.key] as? String).value
+        recording -> ScreenRecordPreference.normalize(values[setting.key] as? String)
+        volumeMedia -> VolumeMediaControlPolicy.actionForSetting(setting.key, values[setting.key] as? String).value
+        else -> values[setting.key] as? String ?: "normal"
+    }
+    val choices = when {
+        vibration -> listOf(
+            "system" to R.string.vibration_strength_system_default,
+            "low" to R.string.vibration_strength_low,
+            "medium" to R.string.vibration_strength_medium,
+            "high" to R.string.vibration_strength_high,
+        )
+        recording -> listOf(
+            ScreenRecordPreference.ONE_APP to R.string.screen_record_one_app,
+            ScreenRecordPreference.THIS_SCREEN to R.string.screen_record_this_screen,
+            ScreenRecordPreference.REMEMBER to R.string.screen_record_remember,
+        )
+        volumeMedia -> listOf(
+            VolumeMediaAction.NEXT.value to R.string.volume_media_next,
+            VolumeMediaAction.PREVIOUS.value to R.string.volume_media_previous,
+            VolumeMediaAction.SKIP_PREVIOUS.value to R.string.volume_media_skip_previous,
+        )
+        else -> listOf("normal" to R.string.clock_dow_size_normal, "small" to R.string.clock_dow_size_small)
+    }
+
+    PredictiveBackAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(setting.title), fontFamily = titleFont) },
+        text = {
+            Column {
+                choices.forEach { (value, title) ->
+                    Row(
+                        Modifier
+                            .fillMaxWidth()
+                            .selectable(current == value, role = Role.RadioButton, onClick = {
+                                preferences.edit().putString(setting.key, value).apply()
+                                onDismiss()
+                            })
+                            .padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(current == value, onClick = null)
+                        Text(stringResource(title), Modifier.padding(start = 16.dp))
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }
 
 private fun defaultMinuteForKey(key: String): Int =
@@ -351,6 +408,7 @@ private fun ScheduleTimePickerDialog(
     preferences: SharedPreferences,
     setting: Setting,
     initialMinuteOfDay: Int,
+    titleFont: FontFamily,
     onDismiss: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -362,10 +420,7 @@ private fun ScheduleTimePickerDialog(
     )
     var keyboardInput by remember { mutableStateOf(false) }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    PredictiveBackDialog(onDismissRequest = onDismiss) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 6.dp,
@@ -381,6 +436,7 @@ private fun ScheduleTimePickerDialog(
                 Text(
                     text = stringResource(setting.title),
                     style = MaterialTheme.typography.labelMedium,
+                    fontFamily = titleFont,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
                         .fillMaxWidth()

@@ -2,12 +2,10 @@ package com.nothing.enhancer.ui
 
 import android.content.Intent
 import android.content.SharedPreferences
-import androidx.compose.foundation.background
+import android.util.LruCache
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -17,25 +15,20 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import com.nothing.enhancer.MainHook
 import com.nothing.enhancer.R
 import com.nothing.enhancer.hooks.EssentialSearchCatalog
 import com.nothing.enhancer.hooks.EssentialSearchHooks
 import com.nothing.enhancer.hooks.RemotePreferenceProvider
-import com.nothing.enhancer.hooks.SearchEntry
 import com.nothing.enhancer.hooks.SettingKeys
 
 @Composable
@@ -71,13 +64,8 @@ internal fun SearchChoicesDialog(
     }
     val hasChoices = !catalog.isEmpty
     val searchWithAllHidden = EssentialSearchCatalog.SEARCH_WITH_TYPE_KEY in selected
-    val listState = rememberLazyListState()
-    val canScrollUp by remember { derivedStateOf { listState.canScrollBackward } }
-    val canScrollDown by remember { derivedStateOf { listState.canScrollForward } }
-    val isScrollable = canScrollUp || canScrollDown
-    val surfaceColor = MaterialTheme.colorScheme.surfaceContainerHigh
-    val trackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
-    val thumbColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f)
+    val listState = remember { LazyListState() }
+    val iconCache = remember { LruCache<String, ImageBitmap>(64) }
 
     fun save(keys: Set<String>) {
         preferences.edit()
@@ -86,159 +74,45 @@ internal fun SearchChoicesDialog(
         onDismiss()
     }
 
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false),
-    ) {
+    val subtitle = if (hasChoices) {
+        if (selected.isEmpty()) {
+            pluralStringResource(R.plurals.search_dialog_count_none, catalog.totalCount, catalog.totalCount)
+        } else {
+            pluralStringResource(R.plurals.search_dialog_count_selected, selected.size, selected.size, catalog.totalCount)
+        }
+    } else {
+        null
+    }
+
+    PredictiveBackDialog(onDismissRequest = onDismiss) {
         Surface(
             shape = MaterialTheme.shapes.extraLarge,
             tonalElevation = 6.dp,
-            color = surfaceColor,
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .widthIn(max = 460.dp)
                 .heightIn(max = 620.dp),
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 12.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.search_hide_entries),
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontFamily = titleFont,
-                    )
-                    if (hasChoices) {
-                        val subtitle = if (selected.isEmpty()) {
-                            pluralStringResource(R.plurals.search_dialog_count_none, catalog.totalCount, catalog.totalCount)
-                        } else {
-                            pluralStringResource(R.plurals.search_dialog_count_selected, selected.size, selected.size, catalog.totalCount)
-                        }
+            DialogListCard(
+                title = stringResource(R.string.search_hide_entries),
+                subtitle = subtitle,
+                titleFont = titleFont,
+                listState = listState,
+                showDividers = hasChoices,
+                emptyContent = if (!hasChoices) {
+                    {
                         Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
+                            text = stringResource(R.string.search_catalog_pending),
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
                         )
                     }
-                }
-
-                if (!hasChoices) {
-                    Text(
-                        text = stringResource(R.string.search_catalog_pending),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp),
-                    )
                 } else {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f, fill = false),
-                    ) {
-                        LazyColumn(
-                            state = listState,
-                            contentPadding = PaddingValues(top = 4.dp, bottom = 8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .verticalScrollbar(
-                                    state = listState,
-                                    visible = isScrollable,
-                                    trackColor = trackColor,
-                                    thumbColor = thumbColor,
-                                ),
-                        ) {
-                            if (catalog.apps.isNotEmpty()) {
-                                item(key = "header_apps") {
-                                    SearchSectionHeader(
-                                        title = stringResource(R.string.search_section_apps),
-                                        hint = if (searchWithAllHidden) {
-                                            stringResource(R.string.search_section_apps_hidden_all)
-                                        } else {
-                                            null
-                                        },
-                                    )
-                                }
-                                items(catalog.apps, key = { it.key }) { entry ->
-                                    SearchEntryRow(
-                                        entry = entry,
-                                        title = stringResource(R.string.search_with_app, entry.label),
-                                        subtitle = entry.packageName,
-                                        checked = entry.key in selected,
-                                        dimmed = searchWithAllHidden,
-                                        onToggle = { hide ->
-                                            selected = if (hide) selected + entry.key else selected - entry.key
-                                        },
-                                    )
-                                }
-                            }
-                            if (catalog.categories.isNotEmpty()) {
-                                if (catalog.apps.isNotEmpty()) {
-                                    item(key = "divider_categories") {
-                                        HorizontalDivider(
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
-                                        )
-                                    }
-                                }
-                                item(key = "header_categories") {
-                                    SearchSectionHeader(
-                                        title = stringResource(R.string.search_section_categories),
-                                    )
-                                }
-                                items(catalog.categories, key = { it.key }) { entry ->
-                                    SearchEntryRow(
-                                        entry = entry,
-                                        title = entry.label,
-                                        subtitle = null,
-                                        checked = entry.key in selected,
-                                        dimmed = false,
-                                        onToggle = { hide ->
-                                            selected = if (hide) selected + entry.key else selected - entry.key
-                                        },
-                                    )
-                                }
-                            }
-                        }
-                        if (canScrollUp) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopCenter)
-                                    .fillMaxWidth()
-                                    .height(20.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(surfaceColor, Color.Transparent),
-                                        ),
-                                    ),
-                            )
-                        }
-                        if (canScrollDown) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .fillMaxWidth()
-                                    .height(28.dp)
-                                    .background(
-                                        Brush.verticalGradient(
-                                            colors = listOf(Color.Transparent, surfaceColor),
-                                        ),
-                                    ),
-                            )
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                    null
+                },
+                footer = {
                     TextButton(
                         enabled = hasChoices || selected.isNotEmpty(),
                         onClick = { save(emptySet()) },
@@ -255,34 +129,55 @@ internal fun SearchChoicesDialog(
                     ) {
                         Text(stringResource(android.R.string.ok))
                     }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SearchSectionHeader(
-    title: String,
-    hint: String? = null,
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(start = 24.dp, end = 24.dp, top = 12.dp, bottom = 4.dp)
-            .semantics { heading() },
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.primary,
-        )
-        if (hint != null) {
-            Text(
-                text = hint,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
+                },
+                listContent = {
+                    if (catalog.apps.isNotEmpty()) {
+                        item(key = "header_apps", contentType = "section") {
+                            DialogSectionHeader(
+                                title = stringResource(R.string.search_section_apps),
+                                hint = if (searchWithAllHidden) {
+                                    stringResource(R.string.search_section_apps_hidden_all)
+                                } else {
+                                    null
+                                },
+                                animateHint = true,
+                            )
+                        }
+                        items(catalog.apps, key = { it.key }, contentType = { it.key }) { entry ->
+                            SearchEntryRow(
+                                title = stringResource(R.string.search_with_app, entry.label),
+                                subtitle = entry.packageName,
+                                packageName = entry.packageName,
+                                iconCache = iconCache,
+                                checked = entry.key in selected,
+                                dimmed = searchWithAllHidden,
+                                onToggle = { hide ->
+                                    selected = if (hide) selected + entry.key else selected - entry.key
+                                },
+                            )
+                        }
+                    }
+                    if (catalog.categories.isNotEmpty()) {
+                        item(key = "header_categories", contentType = "section") {
+                            DialogSectionHeader(
+                                title = stringResource(R.string.search_section_categories),
+                            )
+                        }
+                        items(catalog.categories, key = { it.key }, contentType = { it.key }) { entry ->
+                            SearchEntryRow(
+                                title = entry.label,
+                                subtitle = null,
+                                packageName = null,
+                                iconCache = iconCache,
+                                checked = entry.key in selected,
+                                dimmed = false,
+                                onToggle = { hide ->
+                                    selected = if (hide) selected + entry.key else selected - entry.key
+                                },
+                            )
+                        }
+                    }
+                },
             )
         }
     }
@@ -290,9 +185,10 @@ private fun SearchSectionHeader(
 
 @Composable
 private fun SearchEntryRow(
-    entry: SearchEntry,
     title: String,
     subtitle: String?,
+    packageName: String?,
+    iconCache: LruCache<String, ImageBitmap>,
     checked: Boolean,
     dimmed: Boolean,
     onToggle: (Boolean) -> Unit,
@@ -313,6 +209,15 @@ private fun SearchEntryRow(
             checked = checked,
             onCheckedChange = null,
         )
+        if (packageName != null) {
+            Spacer(Modifier.width(12.dp))
+            DialogAppIcon(
+                cacheKey = packageName,
+                iconCache = iconCache,
+                alpha = textAlpha,
+                loadDrawable = { ctx, _ -> ctx.packageManager.getApplicationIcon(packageName) },
+            )
+        }
         Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
             Text(
                 text = title,

@@ -52,7 +52,11 @@
         <item quantity="other">%1$d apps</item>
     </plurals>
     <string name="essential_back">Back</string>
+    <string name="essential_search_apps">Search apps</string>
+    <string name="essential_search_clear">Clear search</string>
     <string name="essential_no_apps">No launchable apps found</string>
+    <string name="essential_no_matching_apps">No apps found</string>
+    <string name="essential_profile_personal">Personal</string>
     <string name="essential_profile_work">Work profile</string>
     <string name="essential_profile_clone">Clone</string>
     <string name="essential_profile_private">Private space</string>
