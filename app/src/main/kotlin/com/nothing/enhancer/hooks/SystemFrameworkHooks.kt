@@ -8,8 +8,12 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
+import android.database.ContentObserver
 import android.os.Binder
+import android.os.Handler
+import android.os.Looper
 import android.os.UserHandle
+import android.provider.Settings
 import com.nothing.enhancer.MainHook
 
 class SystemFrameworkHooks : HookModule {
@@ -133,31 +137,58 @@ class SystemFrameworkHooks : HookModule {
                 if (!bound) return
                 val arg = try { EssentialBinding.launch(removedPkg, removedUser) } catch (_: Throwable) { return }
                 val pending = goAsync()
-                val worker = Thread({
-                    try {
-                        val identity = Binder.clearCallingIdentity()
-                        try {
-                            ctx.contentResolver.call(
-                                RemotePreferenceProvider.CONTENT_URI,
-                                RemotePreferenceProvider.METHOD_CLEAR_ESSENTIAL_APP,
-                                arg,
-                                null,
-                            )
-                        } finally {
-                            Binder.restoreCallingIdentity(identity)
-                        }
-                    } catch (_: Throwable) {
-                    } finally {
-                        prefs.forceReload()
-                        pending?.finish()
-                    }
-                }, "NothingEnhancer-PkgClean").apply { isDaemon = true }
-                worker.start()
+                clearEssentialBindingAsync(ctx, prefs, arg, "NothingEnhancer-PkgClean") { pending?.finish() }
             }
         }
         context.registerReceiver(packageRemoved, IntentFilter(Intent.ACTION_PACKAGE_FULLY_REMOVED).apply {
             addDataScheme("package")
         })
+        runCatching {
+            val assistantObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+                override fun onChange(selfChange: Boolean) {
+                    if (EssentialAssistantPolicy.isConfigured(context)) return
+                    val bound = EssentialGesture.entries.any { gesture ->
+                        EssentialBinding.parse(prefs.getString(gesture.key, EssentialAction.NONE.value))
+                            .action == EssentialAction.ASSIST
+                    }
+                    if (!bound) return
+                    clearEssentialBindingAsync(context, prefs, EssentialAction.ASSIST.value, "NothingEnhancer-AssistClean")
+                }
+            }
+            context.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(EssentialAssistantPolicy.SETTING_ASSISTANT),
+                false,
+                assistantObserver,
+            )
+        }
+    }
+
+    private fun clearEssentialBindingAsync(
+        context: Context,
+        prefs: Prefs,
+        arg: String,
+        threadName: String,
+        onComplete: () -> Unit = {},
+    ) {
+        Thread({
+            try {
+                val identity = Binder.clearCallingIdentity()
+                try {
+                    context.contentResolver.call(
+                        RemotePreferenceProvider.CONTENT_URI,
+                        RemotePreferenceProvider.METHOD_CLEAR_ESSENTIAL_APP,
+                        arg,
+                        null,
+                    )
+                } finally {
+                    Binder.restoreCallingIdentity(identity)
+                }
+            } catch (_: Throwable) {
+            } finally {
+                prefs.forceReload()
+                onComplete()
+            }
+        }, threadName).apply { isDaemon = true }.start()
     }
 
     private fun forceStop(context: Context, intent: Intent): Boolean {

@@ -58,8 +58,10 @@ class RemotePreferenceProvider : ContentProvider(), SharedPreferences.OnSharedPr
             if (userManager != null && !runCatching { userManager.isUserUnlocked }.getOrDefault(true)) return false
             val stale = EssentialBindingCleaner.staleGestureKeys(
                 stored = shared.all,
+                targetAction = targetBinding?.action,
                 targetPackage = targetBinding?.packageName,
-                targetUserId = targetBinding?.profileUserId,
+                targetUserId = targetBinding?.takeIf { it.action == EssentialAction.LAUNCH }?.profileUserId,
+                isAssistantAvailable = { EssentialAssistantPolicy.isConfigured(context) },
             ) { pkg, uid -> isEssentialAppAvailable(context, pkg, uid) }
             if (stale.isEmpty()) return false
             val editor = shared.edit()
@@ -146,8 +148,10 @@ class RemotePreferenceProvider : ContentProvider(), SharedPreferences.OnSharedPr
             METHOD_CLEAR_ESSENTIAL_APP -> {
                 enforceEssentialReset()
                 val raw = arg ?: return null
-                val target = EssentialBinding.parse(if (raw.startsWith("launch:")) raw else "launch:$raw")
-                if (target.action != EssentialAction.LAUNCH) return null
+                val target = EssentialBinding.parse(
+                    if (raw == EssentialAction.ASSIST.value || raw.startsWith("launch:")) raw else "launch:$raw",
+                )
+                if (target.action != EssentialAction.LAUNCH && target.action != EssentialAction.ASSIST) return null
                 val ctx = context ?: return null
                 val cleared = pruneRemovedEssentialApps(ctx, settings(), target)
                 if (cleared) {

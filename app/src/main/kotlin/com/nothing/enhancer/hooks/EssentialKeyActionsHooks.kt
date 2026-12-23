@@ -1,5 +1,6 @@
 package com.nothing.enhancer.hooks
 
+import android.app.SearchManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -9,6 +10,7 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.os.SystemClock
 import android.os.UserHandle
 import android.os.UserManager
@@ -28,6 +30,10 @@ class EssentialKeyActionsHooks : HookModule {
         private const val POWER_MENU_HAPTIC = 10003
         private const val STRONG_AUTH_REQUIRED_AFTER_USER_LOCKDOWN = 0x20
         private const val USER_ALL = -1
+        private const val ASSIST_INVOCATION_TYPE_KEY = "invocation_type"
+        private const val ASSIST_INVOCATION_TYPE_POWER_BUTTON = 6
+        private const val ASSIST_TIME_EXTRA = "android.intent.extra.TIME"
+        private const val WAKE_REASON_GESTURE = 4
         private const val UNAVAILABLE_FALLBACK = "Essential Key action unavailable"
     }
     private var flashlight: Any? = null
@@ -69,6 +75,14 @@ class EssentialKeyActionsHooks : HookModule {
         )
         val getWindowManagerService = Reflect.method(wmGlobalClass, "getWindowManagerService")
         val lockNow = Reflect.method(iWindowManagerClass, "lockNow", Bundle::class.java)
+        val launchAssist = Reflect.method(SearchManager::class.java, "launchAssist", Bundle::class.java)
+        val wakeUp = Reflect.method(
+            PowerManager::class.java,
+            "wakeUp",
+            Long::class.javaPrimitiveType!!,
+            Int::class.javaPrimitiveType!!,
+            String::class.java,
+        )
         Reflect.method(Vibrator::class.java, "performHapticFeedback", Int::class.javaPrimitiveType!!,
             String::class.java, Int::class.javaPrimitiveType!!, Int::class.javaPrimitiveType!!)
         ringerFeedback.install(scope.classLoader)
@@ -130,6 +144,25 @@ class EssentialKeyActionsHooks : HookModule {
                                     val before = Reflect.callMethod(audio, "getRingerModeInternal") as Int
                                     val next = EssentialKeyPolicy.nextRingerMode(before)
                                     fun() { ringerFeedback.change(audio, before, next) }
+                                }
+                                EssentialAction.ASSIST -> {
+                                    if (!EssentialAssistantPolicy.isConfigured(ctx)) {
+                                        clearRemovedBinding(ctx, prefs, binding.value())
+                                        return
+                                    }
+                                    val search = requireNotNull(ctx.getSystemService(SearchManager::class.java))
+                                    val pm = ctx.getSystemService(PowerManager::class.java)
+                                    fun() {
+                                        val now = SystemClock.uptimeMillis()
+                                        if (pm != null && !pm.isInteractive) {
+                                            wakeUp.invoke(pm, now, WAKE_REASON_GESTURE, "Nothing Enhancer Essential Key")
+                                        }
+                                        val args = Bundle(2).apply {
+                                            putLong(ASSIST_TIME_EXTRA, now)
+                                            putInt(ASSIST_INVOCATION_TYPE_KEY, ASSIST_INVOCATION_TYPE_POWER_BUTTON)
+                                        }
+                                        launchAssist.invoke(search, args)
+                                    }
                                 }
                                 EssentialAction.LOCKDOWN -> {
                                     val lpu = lockPatternUtils.value

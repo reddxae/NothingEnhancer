@@ -5,7 +5,7 @@ import org.junit.Test
 
 class EssentialKeyPolicyTest {
     @Test fun actionValuesAreStrictAndAppSelectionIsAtomic() {
-        assertEquals(11, EssentialAction.entries.size)
+        assertEquals(12, EssentialAction.entries.size)
         for (action in EssentialAction.entries.filter { it != EssentialAction.LAUNCH })
             assertEquals(action, EssentialBinding.parse(action.value).action)
         for (invalid in listOf(
@@ -57,6 +57,44 @@ class EssentialKeyPolicyTest {
             EssentialBindingCleaner.staleGestureKeys(stored) { pkg, uid ->
                 pkg == "com.example.personal" && uid == 0
             },
+        )
+    }
+
+    @Test fun assistantPolicyAndCleanerResetAssistBindingsWhenAssistantRemoved() {
+        assertFalse(EssentialAssistantPolicy.hasConfiguredComponent(null))
+        assertFalse(EssentialAssistantPolicy.hasConfiguredComponent(""))
+        assertFalse(EssentialAssistantPolicy.hasConfiguredComponent("   "))
+        assertFalse(EssentialAssistantPolicy.hasConfiguredComponent("com.google.android.googlequicksearchbox"))
+        assertFalse(EssentialAssistantPolicy.hasConfiguredComponent("/.AssistActivity"))
+        assertFalse(EssentialAssistantPolicy.hasConfiguredComponent("com.example/"))
+        assertFalse(EssentialAssistantPolicy.hasConfiguredComponent("com.example/a/b"))
+        assertTrue(
+            EssentialAssistantPolicy.hasConfiguredComponent(
+                "com.google.android.googlequicksearchbox/com.google.android.voiceinteraction.GsaVoiceInteractionService",
+            ),
+        )
+        assertTrue(EssentialAssistantPolicy.hasConfiguredComponent("com.example/.AssistActivity"))
+
+        val stored = mapOf(
+            SettingKeys.ESSENTIAL_KEY_SINGLE to "assist",
+            SettingKeys.ESSENTIAL_KEY_DOUBLE to "launch:com.example.personal",
+            SettingKeys.ESSENTIAL_KEY_LONG to "assist",
+        )
+        assertEquals(
+            emptyList<String>(),
+            EssentialBindingCleaner.staleGestureKeys(stored, isAssistantAvailable = { true }) { _, _ -> true },
+        )
+        assertEquals(
+            listOf(SettingKeys.ESSENTIAL_KEY_SINGLE, SettingKeys.ESSENTIAL_KEY_LONG),
+            EssentialBindingCleaner.staleGestureKeys(stored, isAssistantAvailable = { false }) { _, _ -> true },
+        )
+        assertEquals(
+            listOf(SettingKeys.ESSENTIAL_KEY_SINGLE, SettingKeys.ESSENTIAL_KEY_LONG),
+            EssentialBindingCleaner.staleGestureKeys(
+                stored = stored,
+                targetAction = EssentialAction.ASSIST,
+                isAssistantAvailable = { false },
+            ) { _, _ -> false },
         )
     }
     @Test fun onlyVerifiedEssentialKeyMatchesAndRingerHasAllThreeModes() {

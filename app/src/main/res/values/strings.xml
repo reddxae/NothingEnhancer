@@ -43,6 +43,8 @@
     <string name="essential_action_previous">Rewind track</string>
     <string name="essential_action_skip_previous">Previous track</string>
     <string name="essential_action_ringer">Cycle ringer mode</string>
+    <string name="essential_action_assist">Invoke digital assistant</string>
+    <string name="essential_action_assist_none">None selected</string>
     <string name="essential_action_lockdown">Lockdown</string>
     <string name="essential_action_launch">Launch app</string>
     <string name="essential_action_launch_app">Launch %1$s</string>

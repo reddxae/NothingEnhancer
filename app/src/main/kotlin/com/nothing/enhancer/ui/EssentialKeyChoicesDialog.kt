@@ -5,13 +5,17 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.LauncherActivityInfo
 import android.content.pm.LauncherApps
+import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.drawable.Drawable
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.Process
 import android.os.UserHandle
 import android.os.UserManager
+import android.provider.Settings
 import android.util.LruCache
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutLinearInEasing
@@ -57,8 +61,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.nothing.enhancer.R
 import com.nothing.enhancer.hooks.EssentialAction
+import com.nothing.enhancer.hooks.EssentialAssistantPolicy
 import com.nothing.enhancer.hooks.EssentialBinding
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -74,6 +82,7 @@ private val EssentialAction.title: Int get() = when (this) {
     EssentialAction.PREVIOUS -> R.string.essential_action_previous
     EssentialAction.SKIP_PREVIOUS -> R.string.essential_action_skip_previous
     EssentialAction.RINGER -> R.string.essential_action_ringer
+    EssentialAction.ASSIST -> R.string.essential_action_assist
     EssentialAction.LOCKDOWN -> R.string.essential_action_lockdown
     EssentialAction.LAUNCH -> R.string.essential_action_launch
 }
@@ -130,9 +139,47 @@ private fun resolveLaunchBinding(context: Context, binding: EssentialBinding): R
     return if (paused) ResolvedLaunchApp.Found(pkg, profileLabel) else ResolvedLaunchApp.Missing
 }
 
+@Composable
+private fun rememberAssistantConfigured(): Boolean {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var configured by remember(context) { mutableStateOf(EssentialAssistantPolicy.isConfigured(context)) }
+    DisposableEffect(context, lifecycleOwner) {
+        configured = EssentialAssistantPolicy.isConfigured(context)
+        val contentObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                configured = EssentialAssistantPolicy.isConfigured(context)
+            }
+        }
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                configured = EssentialAssistantPolicy.isConfigured(context)
+            }
+        }
+        val registered = runCatching {
+            context.contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(EssentialAssistantPolicy.SETTING_ASSISTANT),
+                false,
+                contentObserver,
+            )
+            true
+        }.getOrDefault(false)
+        lifecycleOwner.lifecycle.addObserver(lifecycleObserver)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(lifecycleObserver)
+            if (registered) runCatching { context.contentResolver.unregisterContentObserver(contentObserver) }
+        }
+    }
+    return configured
+}
+
 @Composable internal fun essentialActionSummary(stored: String?): String {
     val context = LocalContext.current
     val binding = remember(stored) { EssentialBinding.parse(stored) }
+    if (binding.action == EssentialAction.ASSIST) {
+        return if (rememberAssistantConfigured()) stringResource(binding.action.title)
+        else stringResource(R.string.essential_action_none)
+    }
     if (binding.action != EssentialAction.LAUNCH) return stringResource(binding.action.title)
     val resolved by produceState<ResolvedLaunchApp>(ResolvedLaunchApp.Loading, binding, context) {
         value = withContext(Dispatchers.IO) { resolveLaunchBinding(context, binding) }
@@ -162,6 +209,7 @@ private fun resolveLaunchBinding(context: Context, binding: EssentialBinding): R
     }
     val iconCache = remember { LruCache<String, ImageBitmap>(160) }
     val actionListState = remember(setting.key) { LazyListState() }
+    val assistantConfigured = rememberAssistantConfigured()
     val resolvedLaunch by produceState<ResolvedLaunchApp>(ResolvedLaunchApp.Loading, selected, context) {
         value = if (selected.action == EssentialAction.LAUNCH) {
             withContext(Dispatchers.IO) { resolveLaunchBinding(context, selected) }
@@ -225,25 +273,36 @@ private fun resolveLaunchBinding(context: Context, binding: EssentialBinding): R
                         },
                         listContent = {
                             items(EssentialAction.entries, key = { it.value }, contentType = { it.value }) { action ->
-                                val isSelected = selected.action == action
-                                val subtitle = if (action == EssentialAction.LAUNCH) launchSubtitle else null
+                                val enabled = action != EssentialAction.ASSIST || assistantConfigured
+                                val isSelected = selected.action == action && enabled
+                                val subtitle = when (action) {
+                                    EssentialAction.LAUNCH -> launchSubtitle
+                                    EssentialAction.ASSIST -> if (!assistantConfigured) {
+                                        stringResource(R.string.essential_action_assist_none)
+                                    } else {
+                                        null
+                                    }
+                                    else -> null
+                                }
+                                val textAlpha = if (enabled) 1f else .38f
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .selectable(
                                             selected = isSelected,
+                                            enabled = enabled,
                                             role = Role.RadioButton,
                                             onClick = { if (action == EssentialAction.LAUNCH) appPicker = true else save(action.value) },
                                         )
                                         .padding(start = 16.dp, end = 24.dp, top = 10.dp, bottom = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    RadioButton(selected = isSelected, onClick = null)
+                                    RadioButton(selected = isSelected, onClick = null, enabled = enabled)
                                     Column(modifier = Modifier.padding(start = 12.dp).weight(1f)) {
                                         Text(
                                             text = stringResource(action.title),
                                             style = MaterialTheme.typography.bodyLarge,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = textAlpha),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -251,7 +310,7 @@ private fun resolveLaunchBinding(context: Context, binding: EssentialBinding): R
                                             Text(
                                                 text = subtitle,
                                                 style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = textAlpha),
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis,
                                             )

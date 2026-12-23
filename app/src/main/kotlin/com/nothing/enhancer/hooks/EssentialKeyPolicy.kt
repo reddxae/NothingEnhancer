@@ -1,9 +1,12 @@
 package com.nothing.enhancer.hooks
 
+import android.content.Context
+import android.provider.Settings
+
 internal enum class EssentialAction(val value: String) {
     NONE("none"), FLASHLIGHT("flashlight"), GLYPH("glyph"), SCREENSHOT("screenshot"),
     PLAY_PAUSE("play_pause"), NEXT("next"), PREVIOUS("previous"), SKIP_PREVIOUS("skip_previous"),
-    RINGER("ringer"), LOCKDOWN("lockdown"), LAUNCH("launch");
+    RINGER("ringer"), ASSIST("assist"), LOCKDOWN("lockdown"), LAUNCH("launch");
 
     val isMediaAction: Boolean
         get() = this == PLAY_PAUSE || this == NEXT || this == PREVIOUS || this == SKIP_PREVIOUS
@@ -49,19 +52,45 @@ internal data class EssentialBinding(
     }
 }
 
+internal object EssentialAssistantPolicy {
+    const val SETTING_ASSISTANT = "assistant"
+
+    fun hasConfiguredComponent(rawSetting: String?): Boolean {
+        val trimmed = rawSetting?.trim() ?: return false
+        if (trimmed.isEmpty()) return false
+        val slash = trimmed.indexOf('/')
+        return slash > 0 && slash < trimmed.lastIndex && trimmed.indexOf('/', slash + 1) < 0
+    }
+
+    fun isConfigured(context: Context): Boolean {
+        val raw = runCatching {
+            Settings.Secure.getString(context.contentResolver, SETTING_ASSISTANT)
+        }.getOrNull()
+        return hasConfiguredComponent(raw)
+    }
+}
+
 internal object EssentialBindingCleaner {
     fun staleGestureKeys(
         stored: Map<String, *>,
         targetPackage: String? = null,
         targetUserId: Int? = null,
+        targetAction: EssentialAction? = null,
+        isAssistantAvailable: () -> Boolean = { true },
         isAvailable: (packageName: String, userId: Int) -> Boolean,
     ): List<String> = EssentialGesture.entries.mapNotNull { gesture ->
         val binding = EssentialBinding.parse(stored[gesture.key] as? String)
-        val pkg = binding.packageName
-        if (binding.action != EssentialAction.LAUNCH || pkg == null) return@mapNotNull null
-        if (targetPackage != null && pkg != targetPackage) return@mapNotNull null
-        if (targetUserId != null && binding.profileUserId != targetUserId) return@mapNotNull null
-        if (!isAvailable(pkg, binding.profileUserId)) gesture.key else null
+        if (targetAction != null && binding.action != targetAction) return@mapNotNull null
+        when (binding.action) {
+            EssentialAction.ASSIST -> if (!isAssistantAvailable()) gesture.key else null
+            EssentialAction.LAUNCH -> {
+                val pkg = binding.packageName ?: return@mapNotNull null
+                if (targetPackage != null && pkg != targetPackage) return@mapNotNull null
+                if (targetUserId != null && binding.profileUserId != targetUserId) return@mapNotNull null
+                if (!isAvailable(pkg, binding.profileUserId)) gesture.key else null
+            }
+            else -> null
+        }
     }
 }
 
